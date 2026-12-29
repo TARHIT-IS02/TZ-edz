@@ -5,6 +5,8 @@ import com.tzerone.tzphotoedit.model.ArrowLayer
 import com.tzerone.tzphotoedit.model.BezierLayer
 import com.tzerone.tzphotoedit.model.CanvasLayer
 import com.tzerone.tzphotoedit.model.FillType
+import com.tzerone.tzphotoedit.model.LayerContainerKind
+import com.tzerone.tzphotoedit.model.LayerGroup
 import com.tzerone.tzphotoedit.model.MediaImportHelper
 import com.tzerone.tzphotoedit.model.ProjectState
 import com.tzerone.tzphotoedit.model.ShapeLayer
@@ -103,16 +105,31 @@ object BlendToolEngine {
         if (generated.isEmpty()) return null
 
         val orderedGenerated = if (reverseSpine) generated.reversed() else generated
+        // Auto-group the source layers and all generated blend steps into a single Group layer
+        val blendGroupId = "grp_blend_${stamp}_${seq}"
+        val parentGroupId = rawSources.first().groupId
+        val blendGroup = LayerGroup(
+            id = blendGroupId,
+            name = "Blend Group",
+            parentGroupId = parentGroupId,
+            expanded = false,
+            kind = LayerContainerKind.GROUP
+        )
+        val sourceIds = rawSources.mapTo(HashSet()) { it.id }
+        val groupedGenerated = orderedGenerated.map { it.copyBase(groupId = blendGroupId) }
+
         // Insert blended steps neatly between the source layers in stack order
         val insertIdx = project.layers.indexOfLast { it.id in selectedIds }.coerceAtLeast(0)
-        val newLayers = ArrayList<CanvasLayer>(project.layers.size + orderedGenerated.size)
+        val newLayers = ArrayList<CanvasLayer>(project.layers.size + groupedGenerated.size)
         for (i in project.layers.indices) {
+            val layer = project.layers[i]
             if (i == insertIdx) {
-                newLayers.addAll(orderedGenerated)
+                newLayers.addAll(groupedGenerated)
             }
-            newLayers.add(project.layers[i])
+            newLayers.add(if (layer.id in sourceIds) layer.copyBase(groupId = blendGroupId) else layer)
         }
-        return project.copy(layers = newLayers) to generatedIds
+        val updatedGroups = project.layerGroups + blendGroup
+        return project.copy(layers = newLayers, layerGroups = updatedGroups) to generatedIds
     }
 
     private fun computeSmoothColorSteps(a: CanvasLayer, b: CanvasLayer): Int {

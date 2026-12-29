@@ -401,7 +401,20 @@ internal fun CanvasStageView.isPointNearLayerImpl(l: CanvasLayer, px: Float, py:
         return lx in (minX - bPad)..(maxX + bPad) && ly in (minY - bPad)..(maxY + bPad)
     } else {
         val vb = LayerTransformMath.computeLayerLocalVisualBounds(l)
-        return lx in (vb.left - pad)..(vb.right + pad) && ly in (vb.top - pad)..(vb.bottom + pad)
+        val isLineLike = (l is ShapeLayer &&
+            (l.shapeLabel == com.tzerone.tzphotoedit.model.BoundedShapeLabel.LINE || min(l.width, l.height) <= 14f)) ||
+            (l is com.tzerone.tzphotoedit.model.ArrowLayer && min(l.width, l.height) <= 18f)
+        val effPad = if (isLineLike) {
+            val strokeHalf = when (l) {
+                is ShapeLayer -> l.stroke.width * 0.5f
+                is com.tzerone.tzphotoedit.model.ArrowLayer -> l.stroke.width * 0.5f
+                else -> 0f
+            }
+            max(pad + strokeHalf, 36f / baseScale.coerceAtLeast(0.05f))
+        } else {
+            pad
+        }
+        return lx in (vb.left - effPad)..(vb.right + effPad) && ly in (vb.top - effPad)..(vb.bottom + effPad)
     }
 }
 

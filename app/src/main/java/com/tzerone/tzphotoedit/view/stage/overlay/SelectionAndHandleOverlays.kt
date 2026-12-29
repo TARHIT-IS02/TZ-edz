@@ -189,9 +189,9 @@ internal fun StageOverlayRenderer.drawSelectionOverlayImpl(
     selStrokePaint.strokeWidth = 1.8f * invScale
     handleBorderPaint.strokeWidth = 1.8f * invScale
     activeHandleRingPaint.strokeWidth = 2.4f * invScale
-    rotArcShadowPaint.strokeWidth = 5.8f * invScale
-    rotArcPaint.strokeWidth = 3.4f * invScale
-    activeRotArcPaint.strokeWidth = 4.2f * invScale
+    rotArcShadowPaint.strokeWidth = 6.5f * invScale
+    rotArcPaint.strokeWidth = 4.0f * invScale
+    activeRotArcPaint.strokeWidth = 4.8f * invScale
 
     canvas.drawRect(boxL, boxT, boxR, boxB, selShadowPaint)
     canvas.drawRect(boxL, boxT, boxR, boxB, selStrokePaint)
@@ -230,8 +230,8 @@ internal fun StageOverlayRenderer.drawSelectionOverlayImpl(
         canvas.drawCircle(boxR, boxB, cornerR, handleBorderPaint)
     }
 
-    // Bottom-left curved rotation arc
-    val arcR = 23f * invScale
+    // Bottom-left curved rotation arc (positioned farther outward for easy touch access)
+    val arcR = 40f * invScale
     tempArcRect.set(boxL - arcR, boxB - arcR, boxL + arcR, boxB + arcR)
     canvas.drawArc(tempArcRect, 102f, 66f, false, rotArcShadowPaint)
     canvas.drawArc(
@@ -610,13 +610,13 @@ internal fun StageOverlayRenderer.drawShapeNodesOverlayImpl(
     val allLcWidgets = try {
         com.tzerone.tzphotoedit.engine.VectorPathNodeEditor.computeAllLiveCornerWidgets(
             shape = layer,
-            minOffsetPx = 28f * invScale
+            minOffsetPx = com.tzerone.tzphotoedit.engine.VectorPathNodeEditor.LIVE_CORNER_MIN_OFFSET_PX * invScale
         )
     } catch (_: Throwable) {
         emptyList()
     }
     if (allLcWidgets.isNotEmpty()) {
-        val wrBase = 9.5f * invScale
+        val wrBase = 11f * invScale
         for (cw in allLcWidgets) {
             val hPt = mapPt(cw.handleX, cw.handleY) ?: continue
             val isCornerFocused = (!liveCornerAllMode && liveCornerSelectedIdx == cw.cornerIdx) ||

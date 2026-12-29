@@ -543,18 +543,15 @@ internal fun ToolPanelHost.openFillSheet(body: LinearLayout, isBackground: Boole
         }
         val toneTabLabels = listOf("Shades", "Tints", "Tones")
         val toneTabViews = ArrayList<TextView>(3)
-        val toneSwatchScroll = HorizontalScrollView(context).apply {
-            isHorizontalScrollBarEnabled = false
+        val toneSwatchRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             )
+            weightSum = 7f
         }
-        val toneSwatchRow = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        toneSwatchScroll.addView(toneSwatchRow)
 
         fun blendRgb(base: Int, target: Int, ratio: Float): Int {
             val t = ratio.coerceIn(0f, 1f)
@@ -633,7 +630,7 @@ internal fun ToolPanelHost.openFillSheet(body: LinearLayout, isBackground: Boole
             toneTabRow.addView(tv)
         }
         toneCard.addView(toneTabRow)
-        toneCard.addView(toneSwatchScroll)
+        toneCard.addView(toneSwatchRow)
         tintBody.addView(toneCard)
 
         fun renderSwatches() {

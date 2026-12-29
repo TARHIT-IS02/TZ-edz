@@ -250,10 +250,10 @@ class LayerTransformMathTest {
             LayerTransformMath.StageHandleHit.RESIZE_RIGHT,
             LayerTransformMath.resolveSelectionHandleHit(false, 232f, 0f, 400f, 400f, 1f)
         )
-        // Rotate arc center = (-216, 216), rotateHitR = 46f
+        // Rotate arc center = (-228, 228), rotateHitR = 76f
         assertEquals(
             LayerTransformMath.StageHandleHit.ROTATE,
-            LayerTransformMath.resolveSelectionHandleHit(false, -236f, 232f, 400f, 400f, 1f)
+            LayerTransformMath.resolveSelectionHandleHit(false, -248f, 244f, 400f, 400f, 1f)
         )
         // Interior taps well inside the 400x400 layer body must stay NONE so light taps never resize/rotate
         assertEquals(

@@ -423,7 +423,8 @@ internal fun CanvasStageView.handleBezierTouchImpl(event: MotionEvent, px: Float
     val sel = rawSel as? BezierLayer ?: return
     val (spx, spy) = if (event.actionMasked == MotionEvent.ACTION_MOVE) maybeSnapProjectPoint(px, py) else (px to py)
     val np = projectToLayerNormalized(sel, spx, spy)
-    val hitThresh = max(44f / baseScale, 32f)
+    val uiInvScaleBezier = 1f / (baseScale * zoom).coerceAtLeast(0.05f)
+    val hitThresh = max(44f * uiInvScaleBezier, 36f)
     when (event.actionMasked) {
         MotionEvent.ACTION_DOWN -> {
             bezierSnapshotSent = false
@@ -805,7 +806,11 @@ internal fun CanvasStageView.handleShapeNodeTouchImpl(event: MotionEvent, sel: S
     if (!sx.isFinite() || !sy.isFinite()) return
 
     val uiInvScale = 1f / (baseScale * zoom).coerceAtLeast(0.05f)
-    val hitThresh = max(44f / baseScale.coerceAtLeast(0.01f), 32f)
+    val hitThresh = max(42f * uiInvScale, 34f)
+    val lcTouchR = max(
+        com.tzerone.tzphotoedit.engine.VectorPathNodeEditor.LIVE_CORNER_HIT_RADIUS_PX * uiInvScale,
+        34f
+    )
     val subpaths = try {
         com.tzerone.tzphotoedit.engine.VectorPathNodeEditor.extractSubpaths(sel)
     } catch (_: Throwable) {
@@ -829,8 +834,9 @@ internal fun CanvasStageView.handleShapeNodeTouchImpl(event: MotionEvent, sel: S
                 return
             }
             curvatureDragMoved = false
-            // Prioritize main anchor / vertex / control-handle hits FIRST so corner rounding widgets
-            // never steal touches meant for the main shape points.
+            // Evaluate both main anchor/handle hit AND Live Corner widget hit, then pick whichever
+            // target center is actually closer to the touch. Both have generous invisible padding
+            // and are separated cleanly by LIVE_CORNER_MIN_OFFSET_PX so neither steals the other.
             val hit = try {
                 if (matVals3D != null) {
                     hitTestShapeNodeProjected3D(sel, matVals3D, subpaths, planeX, planeY, hitThresh)
@@ -842,6 +848,73 @@ internal fun CanvasStageView.handleShapeNodeTouchImpl(event: MotionEvent, sel: S
             } catch (_: Throwable) {
                 null
             }
+            val hitDist = if (hit != null) {
+                val n = subpaths.getOrNull(hit.subpathIdx)?.nodes?.getOrNull(hit.nodeIdx)
+                if (n != null) {
+                    val tx = when (hit.part) {
+                        1 -> n.ctrlInX * safeW
+                        2 -> n.ctrlOutX * safeW
+                        else -> n.x * safeW
+                    }
+                    val ty = when (hit.part) {
+                        1 -> n.ctrlInY * safeH
+                        2 -> n.ctrlOutY * safeH
+                        else -> n.y * safeH
+                    }
+                    if (matVals3D != null) {
+                        val p3 = ThreeDProjectionMath.projectLocalToPlane(matVals3D, tx, ty)
+                        if (p3 != null) kotlin.math.hypot(p3.first - planeX, p3.second - planeY) else Float.MAX_VALUE
+                    } else {
+                        kotlin.math.hypot(tx - sx * safeW, ty - sy * safeH)
+                    }
+                } else Float.MAX_VALUE
+            } else Float.MAX_VALUE
+
+            val allLc = if (bezierActionMode == 3) emptyList() else com.tzerone.tzphotoedit.engine.VectorPathNodeEditor.computeAllLiveCornerWidgets(
+                shape = sel,
+                minOffsetPx = com.tzerone.tzphotoedit.engine.VectorPathNodeEditor.LIVE_CORNER_MIN_OFFSET_PX * uiInvScale
+            )
+            var lcHit: com.tzerone.tzphotoedit.engine.VectorPathNodeEditor.ParametricCornerWidget? = null
+            var lcDist = Float.MAX_VALUE
+            for (cw in allLc) {
+                val d = if (matVals3D != null) {
+                    val p3 = ThreeDProjectionMath.projectLocalToPlane(matVals3D, cw.handleX, cw.handleY)
+                    if (p3 != null) kotlin.math.hypot(p3.first - planeX, p3.second - planeY) else Float.MAX_VALUE
+                } else {
+                    kotlin.math.hypot(sx * safeW - cw.handleX, sy * safeH - cw.handleY)
+                }
+                if (d <= lcTouchR && d < lcDist) {
+                    lcDist = d
+                    lcHit = cw
+                }
+            }
+
+            if (lcHit != null && lcDist < hitDist) {
+                val effRadii = com.tzerone.tzphotoedit.engine.ShapeCornerRadiusEngine.resolveEffectiveRadii(sel)
+                val startProj = (sx * safeW - lcHit.anchorX) * lcHit.bisectorX + (sy * safeH - lcHit.anchorY) * lcHit.bisectorY
+                activeBezierPart = 4
+                liveCornerDragCornerIdx = lcHit.cornerIdx
+                liveCornerDragStartRadii = effRadii.copyOf()
+                liveCornerDragStartProj = startProj
+                liveCornerDragStartRadius = lcHit.currentRadiusPx
+                liveCornerBaseSps = subpaths
+                liveCornerSpIdx = lcHit.subpathIdx
+                liveCornerNodeIdx = lcHit.nodeIdx
+                liveCornerBisectorX = lcHit.bisectorX
+                liveCornerBisectorY = lcHit.bisectorY
+                liveCornerAnchorX = lcHit.anchorX
+                liveCornerAnchorY = lcHit.anchorY
+                liveCornerMaxPull = lcHit.maxRadiusPx
+                liveCornerDragMaxPx = lcHit.maxRadiusPx
+                liveCornerDragRadiusPx = lcHit.currentRadiusPx
+                liveCornerDragAtMax = lcHit.currentRadiusPx >= lcHit.maxRadiusPx - 0.5f
+                liveCornerDragTipX = sx * safeW
+                liveCornerDragTipY = sy * safeH
+                liveCornerWidgetMoved = false
+                liveCornerActiveDrag = false
+                invalidate()
+                return
+            }
             if (hit != null) {
                 activeShapeSubpathIdx = hit.subpathIdx
                 activeVertexIndex = hit.nodeIdx
@@ -849,42 +922,6 @@ internal fun CanvasStageView.handleShapeNodeTouchImpl(event: MotionEvent, sel: S
                 onShapeNodeSelectionChanged?.invoke(hit.subpathIdx, hit.nodeIdx)
                 invalidate()
                 return
-            }
-            // Check Adobe Illustrator-style Live Corner widgets only when no main vertex/handle was hit
-            val allLc = if (bezierActionMode == 3) emptyList() else com.tzerone.tzphotoedit.engine.VectorPathNodeEditor.computeAllLiveCornerWidgets(
-                shape = sel,
-                minOffsetPx = 30f * uiInvScale
-            )
-            if (allLc.isNotEmpty()) {
-                val touchR = minOf(hitThresh, 22f * uiInvScale)
-                val lcHit = allLc.minByOrNull {
-                    kotlin.math.hypot(sx * safeW - it.handleX, sy * safeH - it.handleY)
-                }?.takeIf {
-                    kotlin.math.hypot(sx * safeW - it.handleX, sy * safeH - it.handleY) <= touchR
-                }
-                if (lcHit != null) {
-                    val effRadii = com.tzerone.tzphotoedit.engine.ShapeCornerRadiusEngine.resolveEffectiveRadii(sel)
-                    activeBezierPart = 4
-                    liveCornerDragCornerIdx = lcHit.cornerIdx
-                    liveCornerDragStartRadii = effRadii.copyOf()
-                    liveCornerBaseSps = subpaths
-                    liveCornerSpIdx = lcHit.subpathIdx
-                    liveCornerNodeIdx = lcHit.nodeIdx
-                    liveCornerBisectorX = lcHit.bisectorX
-                    liveCornerBisectorY = lcHit.bisectorY
-                    liveCornerAnchorX = lcHit.anchorX
-                    liveCornerAnchorY = lcHit.anchorY
-                    liveCornerMaxPull = lcHit.maxRadiusPx
-                    liveCornerDragMaxPx = lcHit.maxRadiusPx
-                    liveCornerDragRadiusPx = lcHit.currentRadiusPx
-                    liveCornerDragAtMax = lcHit.currentRadiusPx >= lcHit.maxRadiusPx - 0.5f
-                    liveCornerDragTipX = sx * safeW
-                    liveCornerDragTipY = sy * safeH
-                    liveCornerWidgetMoved = false
-                    liveCornerActiveDrag = false
-                    invalidate()
-                    return
-                }
             }
             if (bezierActionMode == 0 || bezierActionMode == 3) {
                 val segHit = try {
@@ -1004,7 +1041,7 @@ internal fun CanvasStageView.handleShapeNodeTouchImpl(event: MotionEvent, sel: S
                 val dxPx = sx * safeW - liveCornerAnchorX
                 val dyPx = sy * safeH - liveCornerAnchorY
                 val proj = dxPx * liveCornerBisectorX + dyPx * liveCornerBisectorY
-                val rawR = (proj - 12f * uiInvScale).coerceIn(0f, maxR)
+                val rawR = (liveCornerDragStartRadius + (proj - liveCornerDragStartProj)).coerceIn(0f, maxR)
                 val snappedR = if (rawR < 1.5f) 0f else if (rawR > maxR - 1.5f) maxR else rawR
                 val prevR = liveCornerDragRadiusPx
                 val prevPct = ((prevR / maxR) * 100f).toInt().coerceIn(0, 100)

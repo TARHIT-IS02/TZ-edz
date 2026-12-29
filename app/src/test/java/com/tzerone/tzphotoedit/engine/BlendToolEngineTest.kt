@@ -1,6 +1,7 @@
 package com.tzerone.tzphotoedit.engine
 
 import android.graphics.Color
+import com.tzerone.tzphotoedit.model.LayerContainerKind
 import com.tzerone.tzphotoedit.model.ProjectState
 import com.tzerone.tzphotoedit.model.ShapeLayer
 import org.junit.Assert.assertEquals
@@ -23,6 +24,10 @@ class BlendToolEngineTest {
         assertEquals(18, outProj.layers.size)
         val firstStep = outProj.layers.first { it.id == genIds.first() }
         assertTrue(firstStep.x > 100f && firstStep.x < 500f)
+        assertEquals(1, outProj.layerGroups.size)
+        val grp = outProj.layerGroups.first()
+        assertEquals(LayerContainerKind.GROUP, grp.kind)
+        assertTrue(outProj.layers.all { it.groupId == grp.id })
     }
 
     @Test

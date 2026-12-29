@@ -548,18 +548,15 @@ internal fun ToolPanelHost.addUnifiedColorSection(
     }
     val toneTabLabels = listOf("Shades", "Tints", "Tones")
     val toneTabViews = ArrayList<TextView>(3)
-    val toneSwatchScroll = HorizontalScrollView(context).apply {
-        isHorizontalScrollBarEnabled = false
+    val toneSwatchRow = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
         layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         )
+        weightSum = 7f
     }
-    val toneSwatchRow = LinearLayout(context).apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
-    }
-    toneSwatchScroll.addView(toneSwatchRow)
 
     fun blendRgb(base: Int, target: Int, ratio: Float): Int {
         val t = ratio.coerceIn(0f, 1f)
@@ -640,7 +637,7 @@ internal fun ToolPanelHost.addUnifiedColorSection(
         toneTabRow.addView(tv)
     }
     toneCard.addView(toneTabRow)
-    toneCard.addView(toneSwatchScroll)
+    toneCard.addView(toneSwatchRow)
     contentBox.addView(toneCard)
 
     val baseRenderSwatches = ::renderSwatches
@@ -915,18 +912,15 @@ internal fun ToolPanelHost.addAutoColorGradientSection(
     }
     val toneTabLabels = listOf("Shades", "Tints", "Tones")
     val toneTabViews = ArrayList<TextView>(3)
-    val toneSwatchScroll = HorizontalScrollView(context).apply {
-        isHorizontalScrollBarEnabled = false
+    val toneSwatchRow = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
         layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         )
+        weightSum = 7f
     }
-    val toneSwatchRow = LinearLayout(context).apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
-    }
-    toneSwatchScroll.addView(toneSwatchRow)
 
     fun blendRgb(base: Int, target: Int, ratio: Float): Int {
         val t = ratio.coerceIn(0f, 1f)
@@ -1003,7 +997,7 @@ internal fun ToolPanelHost.addAutoColorGradientSection(
         toneTabRow.addView(tv)
     }
     toneCard.addView(toneTabRow)
-    toneCard.addView(toneSwatchScroll)
+    toneCard.addView(toneSwatchRow)
 
     colorBox.addView(swatchOuterRow)
     colorBox.addView(toneCard)

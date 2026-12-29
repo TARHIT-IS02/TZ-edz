@@ -382,7 +382,7 @@ object LayerTransformMath {
 
         val cornerHitR = 64f * invScale
         val edgeHitR = 58f * invScale
-        val rotateHitR = 68f * invScale
+        val rotateHitR = 76f * invScale
 
         // Protect interior center drag even on thin, small, or zoomed-out layers
         val insideCenter = abs(localX) <= hw * 0.60f && abs(localY) <= hh * 0.60f
@@ -408,9 +408,9 @@ object LayerTransformMath {
             var bestHandle = StageHandleHit.NONE
             var bestDist = Float.MAX_VALUE
 
-            // Bottom-left curved rotation arc around (-hw - 16*invScale, hh + 16*invScale)
-            val rotX = -hw - 16f * invScale
-            val rotY = hh + 16f * invScale
+            // Bottom-left curved rotation arc positioned farther outward around (-hw - 28*invScale, hh + 28*invScale)
+            val rotX = -hw - 28f * invScale
+            val rotY = hh + 28f * invScale
             val rotDist = hypot(localX - rotX, localY - rotY)
             if (rotDist <= effRotateR) {
                 bestDist = rotDist

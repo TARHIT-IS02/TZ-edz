@@ -535,63 +535,73 @@ internal fun ToolPanelHost.buildPickShapeToolUi(body: LinearLayout, sel: CanvasL
             setPadding(dp(2), dp(2), dp(2), dp(2))
         })
 
-        addUnifiedColorSection(
-            parent = left,
-            sectionKey = "shape_inline_stroke",
-            showEnableToggle = false,
-            title = null,
-            supportsGradient = true,
-            initialGradientMode = (initialShape.stroke.fillType == FillType.GRADIENT),
-            allowImportExport = false,
-            currentColor = { (getSelectedLayer() as? ShapeLayer)?.stroke?.color ?: Color.BLACK },
-            currentGradient = { (getSelectedLayer() as? ShapeLayer)?.stroke?.gradient ?: GradientFill() },
-            onPickColor = { c ->
-                (getSelectedLayer() as? ShapeLayer)?.let { cur ->
-                    val w = if (cur.stroke.width > 0f) cur.stroke.width else AppDefaults.DEFAULT_STROKE_WIDTH_PX
-                    updateSelectedLayerLive(
-                        cur.copy(
-                            stroke = cur.stroke.copy(
-                                enabled = true,
-                                width = w,
-                                fillType = FillType.COLOR,
-                                color = c
-                            )
+        // Clean two-button selector: [No Color] | [Color] (use the dedicated Stroke tool for hues & gradients)
+        val strokeModeRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(6) }
+        }
+        val btnNoStrokeColor = TextView(context).apply {
+            text = "No Color"
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            minimumHeight = dp(40)
+            layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f).apply { marginEnd = dp(6) }
+        }
+        val btnStrokeColor = TextView(context).apply {
+            text = "Color"
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            minimumHeight = dp(40)
+            layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f)
+        }
+        fun styleStrokeModeButtons() {
+            val st = (getSelectedLayer() as? ShapeLayer)?.stroke ?: initialShape.stroke
+            val isNone = !st.enabled || st.width <= 0f || st.fillType == FillType.NONE
+            btnNoStrokeColor.setTextColor(ThemeManager.pillTextColor(d, isNone))
+            btnNoStrokeColor.background = ThemeManager.pillDrawable(context, d, active = isNone, radiusDp = 10)
+            btnStrokeColor.setTextColor(ThemeManager.pillTextColor(d, !isNone))
+            btnStrokeColor.background = ThemeManager.pillDrawable(context, d, active = !isNone, radiusDp = 10)
+        }
+        btnNoStrokeColor.setOnClickListener {
+            (getSelectedLayer() as? ShapeLayer)?.let { cur ->
+                updateSelectedLayerLive(
+                    cur.copy(
+                        stroke = cur.stroke.copy(
+                            enabled = false,
+                            fillType = FillType.NONE
                         )
                     )
-                }
-            },
-            onPickGradient = { g ->
-                (getSelectedLayer() as? ShapeLayer)?.let { cur ->
-                    val w = if (cur.stroke.width > 0f) cur.stroke.width else AppDefaults.DEFAULT_STROKE_WIDTH_PX
-                    updateSelectedLayerLive(
-                        cur.copy(
-                            stroke = cur.stroke.copy(
-                                enabled = true,
-                                width = w,
-                                fillType = FillType.GRADIENT,
-                                gradient = g
-                            )
-                        )
-                    )
-                }
-            },
-            onPickNone = {
-                (getSelectedLayer() as? ShapeLayer)?.let { cur ->
-                    updateSelectedLayerLive(
-                        cur.copy(
-                            stroke = cur.stroke.copy(
-                                enabled = false,
-                                fillType = FillType.NONE
-                            )
-                        )
-                    )
-                }
-            },
-            isNoneSelected = {
-                val st = (getSelectedLayer() as? ShapeLayer)?.stroke
-                st == null || !st.enabled || st.width <= 0f || st.fillType == FillType.NONE
+                )
             }
-        )
+            styleStrokeModeButtons()
+        }
+        btnStrokeColor.setOnClickListener {
+            (getSelectedLayer() as? ShapeLayer)?.let { cur ->
+                val w = if (cur.stroke.width > 0f) cur.stroke.width else AppDefaults.DEFAULT_STROKE_WIDTH_PX
+                val restoreColor = if (cur.stroke.color == Color.TRANSPARENT) Color.BLACK else cur.stroke.color
+                updateSelectedLayerLive(
+                    cur.copy(
+                        stroke = cur.stroke.copy(
+                            enabled = true,
+                            width = w,
+                            fillType = FillType.COLOR,
+                            color = restoreColor
+                        )
+                    )
+                )
+            }
+            styleStrokeModeButtons()
+        }
+        strokeModeRow.addView(btnNoStrokeColor)
+        strokeModeRow.addView(btnStrokeColor)
+        styleStrokeModeButtons()
+        left.addView(strokeModeRow)
 
         // 3 Stroke Join Style Buttons (Round / Bevel / Miter)
         val joinRow = LinearLayout(context).apply {

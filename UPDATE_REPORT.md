@@ -157,3 +157,24 @@
 
 ## v16 — Fix Unit Test Assertion for Updated Gradient Count
 - Updated `app/src/test/java/com/tzerone/tzphotoedit/model/AssetsAndDrawablesTest.kt:129` from `assertEquals(20, AppDefaults.defaultGradients.size)` to `assertEquals(17, AppDefaults.defaultGradients.size)` to match the v15 removal of 3 legacy gradients.
+
+## v17 — Fix Invisible Shades/Tints/Tones Swatches & Remove Redundant Inline Stroke Color Picker
+- `ColorGradientSectionBuilders.kt` (both panels) & `FillSheetTool.kt`: Removed `HorizontalScrollView` (`toneSwatchScroll`) wrapping `toneSwatchRow` so the 7 equal-weight (`0dp, weight=1f`) color boxes no longer collapse to 0px width; attached `toneSwatchRow` directly to `toneCard` with `MATCH_PARENT` and `weightSum = 7f` so all 7 swatches render edge-to-edge symmetrically.
+- `ShapeAndArrowTools.kt`: Replaced the redundant inline `shape_inline_stroke` `addUnifiedColorSection` with clean **`[No Color]` | `[Color]`** pill buttons matching the Fill section (dedicated Stroke tool handles hues & gradients).
+- Retains v16 fix (`AssetsAndDrawablesTest.kt:129` `assertEquals(17, AppDefaults.defaultGradients.size)`) and all v12–v15 updates.
+
+## v18 — Edit Points Touch Padding & Separation, Single Line Drag Padding, Rotate Handle Distance & Blend Auto-Group
+- **Edit Points Live Corner Separation & Touch Padding (`VectorPathNodeEditor.kt`, `SelectionAndHandleOverlays.kt`, `StageOverlayToolTouch.kt`, `CanvasStageView.kt`)**:
+  - Defined shared constants `LIVE_CORNER_MIN_OFFSET_PX = 48f` and `LIVE_CORNER_HIT_RADIUS_PX = 38f` so rendered widgets and touch hit zones match 100%.
+  - Moved Live Corner rounding widgets farther inward from corner anchor nodes (48px vs 26–30px) with larger visual radius (`11f * invScale`) and generous invisible touch padding (`max(38f * uiInvScale, 34f)`).
+  - Updated `handleShapeNodeTouchImpl` to evaluate both anchor/handle and Live Corner distances (including 3D-projected shapes) and pick whichever center is closer, preventing either control from stealing touches meant for the other.
+  - Switched Live Corner dragging to relative delta tracking (`liveCornerDragStartRadius + (proj - liveCornerDragStartProj)`) to eliminate any jump, shake, or lag on grab/drag.
+  - Upgraded `BezierLayer` touch threshold to zoom-aware `max(44f * uiInvScale, 36f)`.
+- **Single Line Default Invisible Touch Padding (`StageBoundsAndHitTest.kt`)**:
+  - Applied generous built-in invisible touch padding (`max(pad + strokeHalf, 36f / baseScale)`) for `BoundedShapeLabel.LINE` and thin `ShapeLayer`/`ArrowLayer` layers inside `isPointNearLayerImpl`, making single lines effortless to select and drag without triggering marquee/multi-select.
+- **Rotate Handle Distance & Touch Target (`LayerTransformMath.kt`, `SelectionAndHandleOverlays.kt`, `LayerTransformMathTest.kt`)**:
+  - Moved the bottom-left curved rotation arc farther outward from `(-hw - 16, hh + 16)` / `arcR = 23f` to `(-hw - 28, hh + 28)` / `arcR = 40f` with a bolder visible stroke and larger invisible touch radius (`rotateHitR = 76f * invScale`).
+  - Updated `LayerTransformMathTest.kt` to match the new outward rotation handle center.
+- **Blend Tool Auto-Group (`BlendToolEngine.kt`, `BlendToolEngineTest.kt`)**:
+  - `BlendToolEngine.generateBlend(...)` now automatically creates a collapsed `LayerGroup(name = "Blend Group", kind = LayerContainerKind.GROUP)` and assigns both the source layers and all generated intermediate blend steps to it so the entire blend moves and behaves as a single group layer.
+  - Added unit test assertions in `BlendToolEngineTest.kt` verifying automatic group creation and membership.

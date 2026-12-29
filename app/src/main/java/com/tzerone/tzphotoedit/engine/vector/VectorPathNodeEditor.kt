@@ -976,6 +976,12 @@ object VectorPathNodeEditor {
         val maxPullDist: Float
     )
 
+    /** Shared inward distance separating Live Corner rounding widgets from corner anchor nodes. */
+    const val LIVE_CORNER_MIN_OFFSET_PX = 48f
+
+    /** Generous invisible touch hit radius (in screen-scaled px) for Live Corner rounding widgets. */
+    const val LIVE_CORNER_HIT_RADIUS_PX = 38f
+
     /**
      * Computes Adobe Illustrator-style Live Corner rounding widget geometry in local layer pixels
      * for the selected corner anchor node. Returns null for collinear, smooth, or degenerate corners.
@@ -987,7 +993,7 @@ object VectorPathNodeEditor {
         subpathIdx: Int,
         nodeIdx: Int,
         currentFraction: Float = 0f,
-        minOffsetPx: Float = 26f
+        minOffsetPx: Float = LIVE_CORNER_MIN_OFFSET_PX
     ): LiveCornerWidget? {
         val sp = subpaths.getOrNull(subpathIdx) ?: return null
         val nodes = sp.nodes
@@ -1059,7 +1065,7 @@ object VectorPathNodeEditor {
      */
     fun computeAllLiveCornerWidgets(
         shape: com.tzerone.tzphotoedit.model.ShapeLayer,
-        minOffsetPx: Float = 26f
+        minOffsetPx: Float = LIVE_CORNER_MIN_OFFSET_PX
     ): List<ParametricCornerWidget> {
         val w = (if (shape.width.isFinite()) shape.width else 1f).coerceAtLeast(1f)
         val h = (if (shape.height.isFinite()) shape.height else 1f).coerceAtLeast(1f)
@@ -1080,9 +1086,9 @@ object VectorPathNodeEditor {
             )
             return corners.mapIndexed { idx, c ->
                 val r = effRadii[idx].coerceIn(0f, maxR)
-                val safeMin = minOffsetPx.coerceAtMost(maxR * 0.65f)
+                val safeMin = minOffsetPx.coerceAtMost(maxR * 0.78f)
                 // Ride smoothly inward along the 45-degree bisector toward the arc center as R grows
-                val dist = (safeMin + r * 0.92f).coerceAtMost(maxR * 1.18f)
+                val dist = (safeMin + r * 0.85f).coerceAtMost(maxR * 1.25f)
                 ParametricCornerWidget(
                     cornerIdx = idx,
                     anchorX = c[0],

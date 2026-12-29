@@ -632,6 +632,8 @@ class CanvasStageView @JvmOverloads constructor(
     internal var liveCornerDragCornerIdx: Int = -1
     internal var liveCornerDragStartRadii: FloatArray = FloatArray(4)
     internal var liveCornerDragRadiusPx: Float = 0f
+    internal var liveCornerDragStartProj: Float = 0f
+    internal var liveCornerDragStartRadius: Float = 0f
     internal var liveCornerDragMaxPx: Float = 1f
     internal var liveCornerDragAtMax: Boolean = false
     internal var liveCornerDragTipX: Float = 0f
