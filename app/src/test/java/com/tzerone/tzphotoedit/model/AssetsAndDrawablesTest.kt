@@ -126,7 +126,7 @@ class AssetsAndDrawablesTest {
         assertTrue("Clash_Regular.otf.ttf must be bundled under assets/fonts/Basic", clashFont.isFile)
 
         assertEquals(2, JsonPresetCodec.referenceDefaultStyles.size)
-        assertEquals(20, AppDefaults.defaultGradients.size)
+        assertEquals(17, AppDefaults.defaultGradients.size)
     }
 
     @Test

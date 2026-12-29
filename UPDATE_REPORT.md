@@ -154,3 +154,6 @@
 - **Gradient Preset Templates Reorder & Cleanup (`AppDefaults.kt`)**:
   - Removed the last 3 gradients (`#d1dce3 -> #7b888f` horizontal radial, `#203556 -> #131c2e` horizontal radial, and `Color.TRANSPARENT -> Color.BLACK`).
   - Moved the two featured gradients before them to the very front across every gradient picker/color system in the app: **Ash / Light Gray** (`#d1dce3 -> #7b888f`) at index 0 and **Deep Blue / Dark Blue** (`#203556 -> #131c2e`) at index 1.
+
+## v16 — Fix Unit Test Assertion for Updated Gradient Count
+- Updated `app/src/test/java/com/tzerone/tzphotoedit/model/AssetsAndDrawablesTest.kt:129` from `assertEquals(20, AppDefaults.defaultGradients.size)` to `assertEquals(17, AppDefaults.defaultGradients.size)` to match the v15 removal of 3 legacy gradients.
