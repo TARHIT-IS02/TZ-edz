@@ -1116,7 +1116,7 @@ internal fun ToolPanelHost.buildTextureToolUi(body: LinearLayout, sel: CanvasLay
             label = "Add",
             active = false,
             widthDp = 72,
-            heightDp = 72
+            heightDp = 68
         ) { onPickTextureImage() }
         pickAddCard.layoutParams = FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT,
@@ -1218,7 +1218,7 @@ internal fun ToolPanelHost.buildTextureToolUi(body: LinearLayout, sel: CanvasLay
             label = "Remove",
             active = false,
             widthDp = 72,
-            heightDp = 72
+            heightDp = 68
         ) {
             removeTextures()
             updateSelection()
@@ -1422,7 +1422,7 @@ internal fun ToolPanelHost.buildTextureToolUi(body: LinearLayout, sel: CanvasLay
             label = "Add",
             active = false,
             widthDp = 70,
-            heightDp = 70
+            heightDp = 68
         ) {
             onPickPaletteAnalyzeImage { path ->
                 if (path.isBlank()) return@onPickPaletteAnalyzeImage

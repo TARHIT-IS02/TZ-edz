@@ -178,3 +178,34 @@
 - **Blend Tool Auto-Group (`BlendToolEngine.kt`, `BlendToolEngineTest.kt`)**:
   - `BlendToolEngine.generateBlend(...)` now automatically creates a collapsed `LayerGroup(name = "Blend Group", kind = LayerContainerKind.GROUP)` and assigns both the source layers and all generated intermediate blend steps to it so the entire blend moves and behaves as a single group layer.
   - Added unit test assertions in `BlendToolEngineTest.kt` verifying automatic group creation and membership.
+
+## v19 — Global Slider <-> Manual Input Live Sync, Split Grid Line Refactor & Shape Builder Single-Line Cut Cleanup
+- **Global Slider <-> Manual Value Bidirectional Sync (`ToolPanelShell.kt`, `CompactStripBuilders.kt`, `RealisticShadowTool.kt`)**:
+  - Added reusable `showManualSliderInputDialog(...)` so tapping any slider value readout across Text, Image, Shape, Background, Effects, Filters, and Shadow panels opens a validated numeric input synced live with the slider thumb, `-`/`+` buttons, and preview callbacks.
+  - Added `programmaticSync` guard to `CompactStripBuilders.kt` to prevent duplicate `onProgressChanged` events when using `-`/`+`, Reset, or manual numeric input.
+  - Added forced readout resync (`tvVal.text = formatValue(valueState)`) inside `onStopTrackingTouch` across `ToolPanelShell.kt`, `CompactStripBuilders.kt`, and `RealisticShadowTool.kt` so slider thumbs and readouts can never drift out of sync.
+- **Split Grid Engine Refactor (`SplitGridEngine.kt`)**:
+  - Preserves the original target shape 100% intact (e.g., Circle stays Circle, Rect stays Rect, Custom Path stays Custom Path — no longer replaced with tiny square cell boxes).
+  - Generates clean straight horizontal and vertical `BoundedShapeLabel.LINE` cutter layers spanning the target shape's tight bounds (rotated around the shape center to match `source.rotation`, with paired gutter boundary lines when `gutterX`/`gutterY` > 0).
+  - Automatically groups the intact original shape and all generated straight grid lines into a single collapsed `LayerGroup(kind = LayerContainerKind.GROUP)` ready for immediate **Shape Builder** slicing and merging.
+- **Shape Builder Selective Single-Line Cut & Cleanup (`VectorBooleanEngine.kt`)**:
+  - Tightened `findStrokeSegmentAt` / `findStrokeSegmentsAlongSegment` `hitTol` to `(7.0 * invScale).coerceIn(2.5, 14.0)` so cutting/selecting one grid or stroke line targets only that segment without deleting neighboring parallel lines.
+  - Added polyline length filtering (`segLen >= 2.0`) on commit to discard degenerate/zero-length stray line specks and orphan artifacts automatically.
+- **Retains all v18 fixes** (Edit Points Live Corner separation & padding + jump-free relative drag, Single line drag touch padding, Rotate handle outward distance & larger hit target, Blend Tool auto-group).
+
+## v20 — Exact Symmetrical Color Section Spacing & Consistent Inner Tool Card Layout
+- **Exact Symmetrical Vertical Spacing Across Every Color System (`ColorGradientSectionBuilders.kt`, `FillSheetTool.kt`)**:
+  - Matched the vertical gap between **`Color | Gradient` tab bar → Color Palette box** (`10dp`) and **Color Palette box → Shades / Tints / Tones card** (`10dp`) pixel-for-pixel across all 3 color builders in the app (including fixing `FillSheetTool.kt` where `outerStripRow` previously had `0dp` bottom margin!).
+  - Harmonized `topHeaderRow` bottom margin (`6dp`), `segWrap` button height (`36dp` uniformly across all 3 color builders), `toneCard` padding (`8dp` symmetrically on all 4 sides), and `toneTabRow` bottom margin (`8dp`).
+- **Retains all v18 & v19 updates** (Edit Points Live Corner separation & padding + jump-free relative drag, Single line drag touch padding, Rotate handle outward distance & larger hit target, Blend Tool auto-group, Global slider <-> manual numeric input bidirectional sync, Split Grid preserving original shapes with straight grid cutter lines, Shape Builder tighter single-line cut tolerance & degenerate speck cleanup).
+
+## v21 — App-Wide Inner Tool Layout Symmetry Pass (13 Tool Files)
+- **Uniform Card & Control Heights Across All Inner Tool Panels (Text, Image, Shape, Background, Effects)**:
+  - Standardized all option/action boxy cards (`heightDp = 64/66/70/72`) to a uniform **`68dp`** and all compact sub-mode cards (`heightDp = 56/58/62`) to a uniform **`60dp`** across `13` tool files inside `ui/tools/`.
+  - Standardized `RealisticShadowTool.kt` `-`/`+` slider buttons from `34dp` to **`32dp`** to match `ToolPanelShell.kt` and `PositionSizeOpacityTools.kt`.
+  - Standardized `VectorBooleanTools.kt` Blend mode cards to **`60dp`**.
+- **Symmetrical Vertical Padding & Spacing**:
+  - Updated `buildPopupShell` inner content padding to symmetrical **`12dp / 8dp / 12dp / 8dp`**.
+  - Updated `addTzPhotoEditSlider` vertical block padding to symmetrical **`6dp / 6dp`** and `addEnabledSection` header gap to **`6dp`**.
+  - Harmonized asymmetrical inner row vertical paddings (`2/4` → `4/4`, `2/6` → `6/6`, `3/4` → `4/4`, `3/5` → `6/6`) across all inner tool panels (leaving templates untouched).
+- **Retains all v18, v19, and v20 updates** (including exact `10dp` symmetrical Color tab → Palette → Shades/Tints/Tones spacing across all 3 color builders).

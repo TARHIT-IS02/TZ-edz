@@ -145,7 +145,7 @@ internal fun ToolPanelHost.buildLayerMaskToolUi(toolId: String, body: LinearLayo
             label = "Shape Mask",
             active = activeMode == "shape",
             widthDp = 0,
-            heightDp = 56
+            heightDp = 60
         ) {
             if (activeMode != "shape") {
                 activeMode = "shape"
@@ -162,7 +162,7 @@ internal fun ToolPanelHost.buildLayerMaskToolUi(toolId: String, body: LinearLayo
             label = "Path Mask",
             active = activeMode == "path",
             widthDp = 0,
-            heightDp = 56
+            heightDp = 60
         ) {
             if (activeMode != "path") {
                 activeMode = "path"
@@ -197,7 +197,7 @@ internal fun ToolPanelHost.buildLayerMaskToolUi(toolId: String, body: LinearLayo
         val shapeRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(2), 0, dp(4))
+            setPadding(0, dp(4), 0, dp(4))
         }
         val actionRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -206,7 +206,7 @@ internal fun ToolPanelHost.buildLayerMaskToolUi(toolId: String, body: LinearLayo
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             )
-            setPadding(0, dp(2), 0, dp(6))
+            setPadding(0, dp(6), 0, dp(6))
         }
         val slidersBox = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -258,7 +258,7 @@ internal fun ToolPanelHost.buildLayerMaskToolUi(toolId: String, body: LinearLayo
             label = if (redPreviewActive) "Red Preview" else "Live Cutout",
             active = redPreviewActive,
             widthDp = 72,
-            heightDp = 58
+            heightDp = 60
         ) {
             val cur = readShapeMask(getSelectedLayer()) ?: initialShapeMask
             redPreviewActive = !redPreviewActive
@@ -272,7 +272,7 @@ internal fun ToolPanelHost.buildLayerMaskToolUi(toolId: String, body: LinearLayo
             label = if (initialShapeMask.invert) "Inverted" else "Invert",
             active = initialShapeMask.invert,
             widthDp = 78,
-            heightDp = 66
+            heightDp = 68
         ) {
             applyShapeMask { it.copy(enabled = true, invert = !it.invert) }
             syncActionCards()
@@ -282,7 +282,7 @@ internal fun ToolPanelHost.buildLayerMaskToolUi(toolId: String, body: LinearLayo
             label = "Center",
             active = false,
             widthDp = 76,
-            heightDp = 66
+            heightDp = 68
         ) {
             applyShapeMask { it.copy(centerX = 0.5f, centerY = 0.5f, widthRatio = 0.72f, heightRatio = 0.72f) }
             rebuildSliders()

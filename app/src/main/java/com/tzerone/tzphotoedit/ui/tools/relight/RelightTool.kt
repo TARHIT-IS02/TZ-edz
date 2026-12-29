@@ -364,7 +364,7 @@ internal fun ToolPanelHost.buildRelightToolUi(body: LinearLayout, sel: CanvasLay
         // Quick Multi-Light Presets Strip
         val presetScroll = HorizontalScrollView(context).apply {
             isHorizontalScrollBarEnabled = false
-            setPadding(0, dp(2), 0, dp(6))
+            setPadding(0, dp(6), 0, dp(6))
         }
         bindScrollMemory("relight_presets_strip", presetScroll)
         val presetRow = LinearLayout(context).apply {

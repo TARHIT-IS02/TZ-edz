@@ -40,7 +40,7 @@ internal fun ToolPanelHost.buildThreeDTransformToolUi(body: LinearLayout, sel: C
         val viewModeRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(2), 0, dp(6))
+            setPadding(0, dp(6), 0, dp(6))
         }
         val viewModes = listOf(
             ThreeDViewMode.PERSPECTIVE to "Perspective",

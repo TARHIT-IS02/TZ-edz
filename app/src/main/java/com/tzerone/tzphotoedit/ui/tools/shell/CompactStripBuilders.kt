@@ -75,6 +75,7 @@ internal fun ToolPanelHost.buildCompactSliderBar(
     }
     val range = (max - min).coerceAtLeast(1)
     var valueState = current.coerceIn(min, max)
+    var programmaticSync = false
     val coalescer = RenderCacheManager.VsyncCoalescer<Int> { emitted ->
         onLiveChange(emitted)
     }
@@ -108,7 +109,9 @@ internal fun ToolPanelHost.buildCompactSliderBar(
             coalescer.cancel()
             val next = (valueState - 1).coerceIn(min, max)
             valueState = next
+            programmaticSync = true
             seek.progress = next - min
+            programmaticSync = false
             tvVal.text = formatValue(next)
             onLiveChange(next)
             onStopTracking?.invoke()
@@ -127,7 +130,9 @@ internal fun ToolPanelHost.buildCompactSliderBar(
             coalescer.cancel()
             val next = (valueState + 1).coerceIn(min, max)
             valueState = next
+            programmaticSync = true
             seek.progress = next - min
+            programmaticSync = false
             tvVal.text = formatValue(next)
             onLiveChange(next)
             onStopTracking?.invoke()
@@ -146,7 +151,23 @@ internal fun ToolPanelHost.buildCompactSliderBar(
             coalescer.cancel()
             val next = defaultVal.coerceIn(min, max)
             valueState = next
+            programmaticSync = true
             seek.progress = next - min
+            programmaticSync = false
+            tvVal.text = formatValue(next)
+            onLiveChange(next)
+            onStopTracking?.invoke()
+        }
+    }
+
+    tvVal.setOnClickListener {
+        com.tzerone.tzphotoedit.ui.tools.showManualSliderInputDialog(context, label, min, max, valueState) { entered ->
+            coalescer.cancel()
+            val next = entered.coerceIn(min, max)
+            valueState = next
+            programmaticSync = true
+            seek.progress = next - min
+            programmaticSync = false
             tvVal.text = formatValue(next)
             onLiveChange(next)
             onStopTracking?.invoke()
@@ -155,6 +176,7 @@ internal fun ToolPanelHost.buildCompactSliderBar(
 
     seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
         override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
+            if (programmaticSync) return
             val v = min + progress
             valueState = v
             tvVal.text = formatValue(v)
@@ -167,6 +189,7 @@ internal fun ToolPanelHost.buildCompactSliderBar(
         override fun onStopTrackingTouch(sb: SeekBar?) {
             sb?.parent?.requestDisallowInterceptTouchEvent(false)
             coalescer.flush()
+            tvVal.text = formatValue(valueState)
             RenderCacheManager.setInteractiveDrag(false)
             onStopTracking?.invoke()
         }

@@ -204,7 +204,7 @@ internal fun ToolPanelHost.buildRelSizeToolUi(body: LinearLayout, sel: CanvasLay
             gravity = Gravity.CENTER
             isClickable = true
             isSoundEffectsEnabled = false
-            setPadding(0, dp(2), 0, dp(6))
+            setPadding(0, dp(6), 0, dp(6))
         }
         headerRow.addView(TextView(context).apply {
             text = "Maintain Ratio : "
@@ -288,7 +288,7 @@ internal fun ToolPanelHost.buildRelSizeToolUi(body: LinearLayout, sel: CanvasLay
         ) {
             val block = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(0, dp(2), 0, dp(4))
+                setPadding(0, dp(4), 0, dp(4))
             }
             val lblRow = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL

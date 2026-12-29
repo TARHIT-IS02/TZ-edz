@@ -111,7 +111,7 @@ internal fun ToolPanelHost.buildGradCropToolUi(body: LinearLayout, sel: CanvasLa
             label = "Mask Preview",
             active = GradientCropPreviewSession.maskPreviewLayerId == refLayer.id,
             widthDp = 96,
-            heightDp = 66
+            heightDp = 68
         ) {
             val targetId = refLayer.id
             val nextOn = GradientCropPreviewSession.maskPreviewLayerId != targetId
@@ -132,7 +132,7 @@ internal fun ToolPanelHost.buildGradCropToolUi(body: LinearLayout, sel: CanvasLa
             label = "Flip",
             active = false,
             widthDp = 82,
-            heightDp = 66
+            heightDp = 68
         ) {}.apply {
             layoutParams = LinearLayout.LayoutParams(0, dp(66), 0.9f).apply {
                 setMargins(dp(4), dp(2), dp(4), dp(2))
@@ -144,7 +144,7 @@ internal fun ToolPanelHost.buildGradCropToolUi(body: LinearLayout, sel: CanvasLa
             label = "Invert",
             active = initialCfg.inverted,
             widthDp = 82,
-            heightDp = 66
+            heightDp = 68
         ) {}.apply {
             layoutParams = LinearLayout.LayoutParams(0, dp(66), 0.95f).apply {
                 setMargins(dp(4), dp(2), dp(2), dp(2))
@@ -395,7 +395,7 @@ internal fun ToolPanelHost.buildGradCropToolUi(body: LinearLayout, sel: CanvasLa
                 label = dir.label,
                 active = false,
                 widthDp = 88,
-                heightDp = 66
+                heightDp = 68
             ) {
                 activePreset = null
                 updateGradCrop { it.copy(enabled = true, angleDeg = dir.angleDeg) }
@@ -411,7 +411,7 @@ internal fun ToolPanelHost.buildGradCropToolUi(body: LinearLayout, sel: CanvasLa
         val dialRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(2), 0, dp(4))
+            setPadding(0, dp(4), 0, dp(4))
         }
         angleDial = LightAngleDialView(context).apply {
             layoutParams = LinearLayout.LayoutParams(dp(82), dp(82)).apply { marginEnd = dp(10) }
@@ -590,7 +590,7 @@ internal fun ToolPanelHost.buildGradCropToolUi(body: LinearLayout, sel: CanvasLa
                 label = c.label,
                 active = c == initialCfg.curve,
                 widthDp = 88,
-                heightDp = 66
+                heightDp = 68
             ) {
                 activePreset = null
                 updateGradCrop { it.copy(enabled = true, curve = c) }

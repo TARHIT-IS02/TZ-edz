@@ -88,7 +88,7 @@ internal fun ToolPanelHost.populateVectorBooleanAndArtboardTool(
                         label = label,
                         active = false,
                         widthDp = 72,
-                        heightDp = 64,
+                        heightDp = 68,
                         onClick = onClick
                     ).apply {
                         layoutParams = LinearLayout.LayoutParams(0, dp(64), 1f).apply {
@@ -700,39 +700,39 @@ internal fun ToolPanelHost.populateVectorBooleanAndArtboardTool(
                     label = "Smooth Color",
                     active = false,
                     widthDp = 88,
-                    heightDp = 58
+                    heightDp = 60
                 ) {
                     blendMode = com.tzerone.tzphotoedit.engine.BlendToolEngine.BlendSpacingMode.SMOOTH_COLOR
                     applyBlendPreview()
                     syncBlendModeUi()
                 }.apply {
-                    layoutParams = LinearLayout.LayoutParams(0, dp(58), 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) }
+                    layoutParams = LinearLayout.LayoutParams(0, dp(60), 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) }
                 }
                 stepsBtn = createProBoxyCard(
                     iconRes = R.drawable.ic_sliders,
                     label = "Steps",
                     active = true,
                     widthDp = 88,
-                    heightDp = 58
+                    heightDp = 60
                 ) {
                     blendMode = com.tzerone.tzphotoedit.engine.BlendToolEngine.BlendSpacingMode.SPECIFIED_STEPS
                     applyBlendPreview()
                     syncBlendModeUi()
                 }.apply {
-                    layoutParams = LinearLayout.LayoutParams(0, dp(58), 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) }
+                    layoutParams = LinearLayout.LayoutParams(0, dp(60), 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) }
                 }
                 distBtn = createProBoxyCard(
                     iconRes = R.drawable.ic_position,
                     label = "Distance",
                     active = false,
                     widthDp = 88,
-                    heightDp = 58
+                    heightDp = 60
                 ) {
                     blendMode = com.tzerone.tzphotoedit.engine.BlendToolEngine.BlendSpacingMode.SPECIFIED_DISTANCE
                     applyBlendPreview()
                     syncBlendModeUi()
                 }.apply {
-                    layoutParams = LinearLayout.LayoutParams(0, dp(58), 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) }
+                    layoutParams = LinearLayout.LayoutParams(0, dp(60), 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) }
                 }
                 modeRow.addView(smoothBtn)
                 modeRow.addView(stepsBtn)
@@ -977,7 +977,7 @@ internal fun ToolPanelHost.populateVectorBooleanAndArtboardTool(
                         label = label,
                         active = active,
                         widthDp = 64,
-                        heightDp = 62,
+                        heightDp = 60,
                         onClick = onClick
                     ).apply {
                         layoutParams = LinearLayout.LayoutParams(0, dp(62), 1f).apply {
@@ -1304,7 +1304,7 @@ internal fun ToolPanelHost.populateVectorBooleanAndArtboardTool(
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
                     isSoundEffectsEnabled = false
-                    setPadding(0, dp(2), 0, dp(4))
+                    setPadding(0, dp(4), 0, dp(4))
                 }
 
                 val abCardMap = LinkedHashMap<String, LinearLayout>()
@@ -1331,7 +1331,7 @@ internal fun ToolPanelHost.populateVectorBooleanAndArtboardTool(
                         label = ab.name,
                         active = isSel,
                         widthDp = 82,
-                        heightDp = 66
+                        heightDp = 68
                     ) {
                         if (getProject().activeArtboard().id == ab.id) return@createProBoxyCard
                         canvasStage.suppressNextAutoFit = true
@@ -1353,7 +1353,7 @@ internal fun ToolPanelHost.populateVectorBooleanAndArtboardTool(
                         label = "Add",
                         active = false,
                         widthDp = 68,
-                        heightDp = 66
+                        heightDp = 68
                     ) {
                         onOpenAddArtboardDialog()
                     }
@@ -1364,7 +1364,7 @@ internal fun ToolPanelHost.populateVectorBooleanAndArtboardTool(
                         label = "Duplicate",
                         active = false,
                         widthDp = 76,
-                        heightDp = 66
+                        heightDp = 68
                     ) {
                         val cur = getProject()
                         val ab = cur.activeArtboard()
@@ -1387,7 +1387,7 @@ internal fun ToolPanelHost.populateVectorBooleanAndArtboardTool(
                         label = "Delete",
                         active = false,
                         widthDp = 70,
-                        heightDp = 66
+                        heightDp = 68
                     ) {
                         val cur = getProject()
                         val ab = cur.activeArtboard()
@@ -1421,7 +1421,7 @@ internal fun ToolPanelHost.populateVectorBooleanAndArtboardTool(
                     label = if (unlocked) "Unlocked" else "Locked",
                     active = unlocked,
                     widthDp = 76,
-                    heightDp = 66
+                    heightDp = 68
                 ) {
                     val nextUnl = !canvasStage.artboardTransformUnlocked
                     canvasStage.artboardTransformUnlocked = nextUnl

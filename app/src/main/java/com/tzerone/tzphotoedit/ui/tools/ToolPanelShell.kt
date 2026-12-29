@@ -9,6 +9,9 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewTreeObserver
+import android.app.AlertDialog
+import android.text.InputType
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageButton
@@ -85,6 +88,38 @@ internal interface ToolPanelHost {
 }
 
 internal class SliderControl(val setValue: (Int) -> Unit)
+
+/**
+ * Shared manual numeric entry dialog so tapping any slider value readout across the entire app
+ * lets the user type an exact integer value and stay 100% live-synced with the slider thumb.
+ */
+internal fun showManualSliderInputDialog(
+    context: Context,
+    label: String,
+    min: Int,
+    max: Int,
+    current: Int,
+    onConfirm: (Int) -> Unit
+) {
+    val input = EditText(context).apply {
+        inputType = InputType.TYPE_CLASS_NUMBER or if (min < 0) InputType.TYPE_NUMBER_FLAG_SIGNED else 0
+        setText(current.coerceIn(min, max).toString())
+        setSelection(text.length)
+        val pad = (18 * context.resources.displayMetrics.density).roundToInt()
+        setPadding(pad, pad / 2, pad, pad / 2)
+    }
+    AlertDialog.Builder(context)
+        .setTitle("$label ($min–$max)")
+        .setView(input)
+        .setPositiveButton("OK") { _, _ ->
+            val parsed = input.text.toString().trim().toIntOrNull()
+            if (parsed != null) {
+                onConfirm(parsed.coerceIn(min, max))
+            }
+        }
+        .setNegativeButton("Cancel", null)
+        .show()
+}
 
 internal fun ToolPanelHost.isDark(): Boolean = ThemeManager.isDark(context)
 internal fun ToolPanelHost.tealColor(): Int = ThemeManager.accentPrimary(isDark())
@@ -236,7 +271,7 @@ internal fun ToolPanelHost.buildPopupShell(
             FrameLayout.LayoutParams.MATCH_PARENT,
             FrameLayout.LayoutParams.WRAP_CONTENT
         )
-        setPadding(dp(12), dp(6), dp(12), dp(6))
+        setPadding(dp(12), dp(8), dp(12), dp(8))
     }
     pinnedSlotMap[leftCol] = PinnedSlotBinding(leftCol, scroll)
     buildLeft(leftCol)
@@ -567,7 +602,7 @@ internal fun ToolPanelHost.addEnabledSection(
         layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             dp(36)
-        ).apply { bottomMargin = dp(4) }
+        ).apply { bottomMargin = dp(6) }
         setPadding(dp(2), 0, dp(2), 0)
     }
     val label = TextView(context).apply {
@@ -641,7 +676,7 @@ internal fun ToolPanelHost.addTzPhotoEditSlider(
         isClickable = true
         isFocusable = false
         isSoundEffectsEnabled = false
-        setPadding(0, dp(3), 0, dp(5))
+        setPadding(0, dp(6), 0, dp(6))
     }
 
     val labelRow = LinearLayout(context).apply {
@@ -661,6 +696,7 @@ internal fun ToolPanelHost.addTzPhotoEditSlider(
         textSize = 12.5f
         setTextColor(accentBlue())
         typeface = Typeface.DEFAULT_BOLD
+        setPadding(dp(4), dp(1), dp(6), dp(1))
     }
     labelRow.addView(tvLabel)
     labelRow.addView(tvVal)
@@ -709,6 +745,7 @@ internal fun ToolPanelHost.addTzPhotoEditSlider(
             override fun onStopTrackingTouch(sb: SeekBar?) {
                 sb?.parent?.requestDisallowInterceptTouchEvent(false)
                 coalescer.flush()
+                tvVal.text = formatValue(valueState)
                 RenderCacheManager.setInteractiveDrag(false)
                 onStopTracking?.invoke()
             }
@@ -754,6 +791,23 @@ internal fun ToolPanelHost.addTzPhotoEditSlider(
             tvVal.text = formatValue(next)
             onChange(next)
             onStopTracking?.invoke()
+        }
+    }
+
+    fun applyManualValue(nextRaw: Int) {
+        coalescer.cancel()
+        val next = nextRaw.coerceIn(min, max)
+        valueState = next
+        programmaticSync = true
+        seek.progress = next - min
+        programmaticSync = false
+        tvVal.text = formatValue(next)
+        onChange(next)
+        onStopTracking?.invoke()
+    }
+    tvVal.setOnClickListener {
+        showManualSliderInputDialog(context, label, min, max, valueState) { entered ->
+            applyManualValue(entered)
         }
     }
 
@@ -855,7 +909,7 @@ internal fun ToolPanelHost.addPillButtonRow(parent: LinearLayout, items: List<Pa
     val row = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        setPadding(0, dp(3), 0, dp(4))
+        setPadding(0, dp(6), 0, dp(6))
     }
     for ((title, action) in items) {
         val isDanger = title.contains("clear", ignoreCase = true) ||
@@ -871,7 +925,7 @@ internal fun ToolPanelHost.addPillButtonRow(parent: LinearLayout, items: List<Pa
             label = title,
             active = false,
             widthDp = widthDp,
-            heightDp = 70,
+            heightDp = 68,
             danger = isDanger,
             onClick = action
         )

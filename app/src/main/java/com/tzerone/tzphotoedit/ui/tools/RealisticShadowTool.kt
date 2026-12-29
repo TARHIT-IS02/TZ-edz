@@ -221,7 +221,7 @@ internal fun ToolPanelHost.buildRealisticShadowToolUi(body: LinearLayout, sel: C
             label = "Generate New",
             active = true,
             widthDp = 120,
-            heightDp = 70
+            heightDp = 68
         ) {
             val cur = readCurrentRs()
             if (variationHistory.size >= 20) variationHistory.removeAt(0)
@@ -243,7 +243,7 @@ internal fun ToolPanelHost.buildRealisticShadowToolUi(body: LinearLayout, sel: C
             label = "Previous",
             active = false,
             widthDp = 96,
-            heightDp = 70
+            heightDp = 68
         ) {
             if (variationHistory.isEmpty()) return@createProBoxyCard
             val prev = variationHistory.removeAt(variationHistory.lastIndex).copy(enabled = true)
@@ -266,7 +266,7 @@ internal fun ToolPanelHost.buildRealisticShadowToolUi(body: LinearLayout, sel: C
             label = "Re-analyze Subject",
             active = false,
             widthDp = 160,
-            heightDp = 64
+            heightDp = 68
         ) {
             for (layer in getTargetLayers()) {
                 RealisticShadowEngine.invalidateSubjectAnalysis(layer.id)
@@ -339,7 +339,7 @@ internal fun ToolPanelHost.buildRealisticShadowToolUi(body: LinearLayout, sel: C
         val dialRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(2), 0, dp(4))
+            setPadding(0, dp(4), 0, dp(4))
         }
         angleDial = LightAngleDialView(context).apply {
             layoutParams = LinearLayout.LayoutParams(dp(82), dp(82)).apply { marginEnd = dp(10) }
@@ -481,7 +481,7 @@ internal fun ToolPanelHost.buildRealisticShadowToolUi(body: LinearLayout, sel: C
             setPadding(0, 0, dp(8), 0)
         })
         colorSwatch = View(context).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(34), dp(34))
+            layoutParams = LinearLayout.LayoutParams(dp(32), dp(32))
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(initialRs.color)
@@ -584,7 +584,7 @@ internal fun ToolPanelHost.buildRealisticShadowToolUi(body: LinearLayout, sel: C
             label = "Re-analyze Subject",
             active = false,
             widthDp = 160,
-            heightDp = 64
+            heightDp = 68
         ) {
             for (layer in getTargetLayers()) {
                 RealisticShadowEngine.invalidateSubjectAnalysis(layer.id)
@@ -633,7 +633,7 @@ private fun ToolPanelHost.addResettableShadowSlider(
         orientation = LinearLayout.VERTICAL
         isClickable = true
         isSoundEffectsEnabled = false
-        setPadding(0, dp(2), 0, dp(4))
+        setPadding(0, dp(4), 0, dp(4))
     }
 
     val headerRow = LinearLayout(context).apply {
@@ -706,13 +706,25 @@ private fun ToolPanelHost.addResettableShadowSlider(
             }
             override fun onStopTrackingTouch(sb: SeekBar?) {
                 sb?.parent?.requestDisallowInterceptTouchEvent(false)
+                tvVal.text = formatValue(valueState)
                 RenderCacheManager.setInteractiveDrag(false)
             }
         })
     }
+    tvVal.setOnClickListener {
+        showManualSliderInputDialog(context, label, min, max, valueState) { entered ->
+            val next = entered.coerceIn(min, max)
+            valueState = next
+            programmaticSync = true
+            seekRef.progress = next - min
+            programmaticSync = false
+            tvVal.text = formatValue(next)
+            onChange(next)
+        }
+    }
 
     val btnMinus = ImageButton(context).apply {
-        layoutParams = LinearLayout.LayoutParams(dp(34), dp(34))
+        layoutParams = LinearLayout.LayoutParams(dp(32), dp(32))
         background = ThemeManager.circleButtonDrawable(context, d)
         ThemeManager.styleOutlineCircleView(this)
         setImageResource(R.drawable.ic_minus)
@@ -731,7 +743,7 @@ private fun ToolPanelHost.addResettableShadowSlider(
     }
 
     val btnPlus = ImageButton(context).apply {
-        layoutParams = LinearLayout.LayoutParams(dp(34), dp(34))
+        layoutParams = LinearLayout.LayoutParams(dp(32), dp(32))
         background = ThemeManager.circleButtonDrawable(context, d)
         ThemeManager.styleOutlineCircleView(this)
         setImageResource(R.drawable.ic_plus_simple)

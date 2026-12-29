@@ -44,7 +44,7 @@ internal fun ToolPanelHost.buildBezierEditToolUi(body: LinearLayout, sel: Canvas
         val modeRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(2), 0, dp(4))
+            setPadding(0, dp(4), 0, dp(4))
         }
         fun rebuildBezierPills() {
             modeRow.removeAllViews()
@@ -227,7 +227,7 @@ internal fun ToolPanelHost.buildShapeEditPointsToolUi(body: LinearLayout, sel: C
         val modeRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(2), 0, dp(4))
+            setPadding(0, dp(4), 0, dp(4))
         }
         lateinit var rebuildShapeNodePills: () -> Unit
         var cornerRoundBaseSps: List<com.tzerone.tzphotoedit.engine.VectorPathNodeEditor.EditableSubpath>? = null

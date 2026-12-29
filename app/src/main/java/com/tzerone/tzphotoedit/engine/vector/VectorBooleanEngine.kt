@@ -571,7 +571,7 @@ object VectorBooleanEngine {
         fun findStrokeSegmentAt(worldX: Float, worldY: Float, invScale: Float = 1f): ShapeBuilderStrokeSegment? {
             val active = strokeSegments.filter { !it.deleted }
             if (active.isEmpty()) return null
-            val hitTol = (9.5 * invScale.coerceIn(0.4f, 6.0f)).coerceIn(3.0, 22.0)
+            val hitTol = (7.0 * invScale.coerceIn(0.4f, 6.0f)).coerceIn(2.5, 14.0)
             val hitIdx = PlanarShapeBuilderMath.findHitStrokeSegmentIndex(
                 px = worldX.toDouble(),
                 py = worldY.toDouble(),
@@ -590,7 +590,7 @@ object VectorBooleanEngine {
         ): List<ShapeBuilderStrokeSegment> {
             val active = strokeSegments.filter { !it.deleted }
             if (active.isEmpty()) return emptyList()
-            val hitTol = (9.5 * invScale.coerceIn(0.4f, 6.0f)).coerceIn(3.0, 22.0)
+            val hitTol = (7.0 * invScale.coerceIn(0.4f, 6.0f)).coerceIn(2.5, 14.0)
             val hitIndices = PlanarShapeBuilderMath.findStrokeSegmentsAlongSegment(
                 x0 = x0.toDouble(),
                 y0 = y0.toDouble(),
@@ -1094,7 +1094,17 @@ object VectorBooleanEngine {
             val resultOutputs = ArrayList<CanvasLayer>(resultShapes.size + strokeSegments.size)
             resultOutputs.addAll(resultShapes)
             val activeStrokes = strokeSegments.filter { !it.deleted && it.points.size >= 2 }
-            activeStrokes.filter { Color.alpha(it.color) > 0 && it.strokeWidth > 0f }.forEachIndexed { sIdx, seg ->
+            activeStrokes.filter { seg ->
+                if (Color.alpha(seg.color) <= 0 || seg.strokeWidth <= 0f) return@filter false
+                var segLen = 0.0
+                for (pi in 1 until seg.points.size) {
+                    segLen += kotlin.math.hypot(
+                        seg.points[pi].x - seg.points[pi - 1].x,
+                        seg.points[pi].y - seg.points[pi - 1].y
+                    )
+                }
+                segLen >= 2.0
+            }.forEachIndexed { sIdx, seg ->
                 var minX = Float.POSITIVE_INFINITY
                 var minY = Float.POSITIVE_INFINITY
                 var maxX = Float.NEGATIVE_INFINITY

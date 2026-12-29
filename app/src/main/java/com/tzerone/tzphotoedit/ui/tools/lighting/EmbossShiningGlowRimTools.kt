@@ -99,7 +99,7 @@ internal fun ToolPanelHost.buildShiningToolUi(body: LinearLayout, sel: CanvasLay
         }
         val styleScroll = HorizontalScrollView(context).apply {
             isHorizontalScrollBarEnabled = false
-            setPadding(0, dp(2), 0, dp(6))
+            setPadding(0, dp(6), 0, dp(6))
         }
         bindScrollMemory("shining_styles_strip", styleScroll)
         val styleRow = LinearLayout(context).apply {
@@ -127,7 +127,7 @@ internal fun ToolPanelHost.buildShiningToolUi(body: LinearLayout, sel: CanvasLay
                         label = st.label,
                         active = isAct,
                         widthDp = 92,
-                        heightDp = 70
+                        heightDp = 68
                     ) {
                         updateShining { it.copy(enabled = true, style = st) }
                         rebuildStylePills()
@@ -243,7 +243,7 @@ internal fun ToolPanelHost.buildGlowToolUi(body: LinearLayout, sel: CanvasLayer?
         val modeRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(2), 0, dp(6))
+            setPadding(0, dp(6), 0, dp(6))
         }
         fun rebuildGlowModePills() {
             modeRow.removeAllViews()
@@ -261,7 +261,7 @@ internal fun ToolPanelHost.buildGlowToolUi(body: LinearLayout, sel: CanvasLayer?
                         label = gm.label,
                         active = isAct,
                         widthDp = 88,
-                        heightDp = 70
+                        heightDp = 68
                     ) {
                         updateGlow { it.copy(enabled = true, mode = gm) }
                         rebuildGlowModePills()

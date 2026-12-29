@@ -103,7 +103,7 @@ internal fun ToolPanelHost.buildPickShapeToolUi(body: LinearLayout, sel: CanvasL
         val selectorRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(0, dp(2), 0, dp(6))
+            setPadding(0, dp(6), 0, dp(6))
         }
         val selectorCard = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -709,7 +709,7 @@ internal fun ToolPanelHost.buildPickShapeToolUi(body: LinearLayout, sel: CanvasL
         val capRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(0, dp(2), 0, dp(4))
+            setPadding(0, dp(4), 0, dp(4))
         }
         val capLabels = listOf("Butt", "Round", "Square")
         val capButtons = mutableListOf<TextView>()
@@ -775,7 +775,7 @@ internal fun ToolPanelHost.buildPickShapeToolUi(body: LinearLayout, sel: CanvasL
         val dashRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(0, dp(2), 0, dp(4))
+            setPadding(0, dp(4), 0, dp(4))
         }
         val dashPresets = listOf(
             "Solid" to emptyList(),

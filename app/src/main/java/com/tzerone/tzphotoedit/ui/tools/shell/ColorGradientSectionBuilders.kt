@@ -89,7 +89,7 @@ internal fun ToolPanelHost.addUnifiedColorSection(
         layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             dp(36)
-        ).apply { bottomMargin = dp(4) }
+        ).apply { bottomMargin = dp(6) }
         setPadding(dp(2), 0, dp(2), 0)
     }
 
@@ -263,7 +263,7 @@ internal fun ToolPanelHost.addUnifiedColorSection(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-            setPadding(0, dp(1), 0, dp(6))
+            setPadding(0, dp(1), 0, dp(10))
             addView(btnSegColor)
             addView(btnSegGrad)
         }
@@ -276,7 +276,7 @@ internal fun ToolPanelHost.addUnifiedColorSection(
         layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { bottomMargin = dp(4) }
+        ).apply { bottomMargin = dp(10) }
     }
     val stripFrame = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
@@ -530,8 +530,8 @@ internal fun ToolPanelHost.addUnifiedColorSection(
         layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { topMargin = dp(4); bottomMargin = dp(4) }
-        setPadding(dp(8), dp(7), dp(8), dp(7))
+        ).apply { topMargin = dp(0); bottomMargin = dp(4) }
+        setPadding(dp(8), dp(8), dp(8), dp(8))
         background = GradientDrawable().apply {
             setColor(if (d) Color.parseColor("#242428") else ThemeManager.cardElevatedBg(false))
             setStroke(dp(1), if (d) Color.parseColor("#37363B") else ThemeManager.borderColor(false))
@@ -544,7 +544,7 @@ internal fun ToolPanelHost.addUnifiedColorSection(
         layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { bottomMargin = dp(6) }
+        ).apply { bottomMargin = dp(8) }
     }
     val toneTabLabels = listOf("Shades", "Tints", "Tones")
     val toneTabViews = ArrayList<TextView>(3)
@@ -733,14 +733,14 @@ internal fun ToolPanelHost.addAutoColorGradientSection(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         )
-        setPadding(0, dp(1), 0, dp(6))
+        setPadding(0, dp(1), 0, dp(10))
     }
     fun makeSegBtn(label: String): TextView = TextView(context).apply {
         text = label
         textSize = 12f
         typeface = Typeface.DEFAULT_BOLD
         gravity = Gravity.CENTER
-        layoutParams = LinearLayout.LayoutParams(0, dp(34), 1f).apply {
+        layoutParams = LinearLayout.LayoutParams(0, dp(36), 1f).apply {
             setMargins(dp(2), 0, dp(2), 0)
         }
     }
@@ -764,7 +764,7 @@ internal fun ToolPanelHost.addAutoColorGradientSection(
         layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { bottomMargin = dp(4) }
+        ).apply { bottomMargin = dp(10) }
     }
     val stripFrame = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
@@ -894,8 +894,8 @@ internal fun ToolPanelHost.addAutoColorGradientSection(
         layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { topMargin = dp(4); bottomMargin = dp(4) }
-        setPadding(dp(8), dp(7), dp(8), dp(7))
+        ).apply { topMargin = dp(0); bottomMargin = dp(4) }
+        setPadding(dp(8), dp(8), dp(8), dp(8))
         background = GradientDrawable().apply {
             setColor(if (d) Color.parseColor("#242428") else ThemeManager.cardElevatedBg(false))
             setStroke(dp(1), if (d) Color.parseColor("#37363B") else ThemeManager.borderColor(false))
@@ -908,7 +908,7 @@ internal fun ToolPanelHost.addAutoColorGradientSection(
         layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { bottomMargin = dp(6) }
+        ).apply { bottomMargin = dp(8) }
     }
     val toneTabLabels = listOf("Shades", "Tints", "Tones")
     val toneTabViews = ArrayList<TextView>(3)

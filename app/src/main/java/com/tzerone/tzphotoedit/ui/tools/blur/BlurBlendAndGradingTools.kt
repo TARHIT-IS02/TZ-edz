@@ -62,7 +62,7 @@ internal fun ToolPanelHost.buildLayerBlendToolUi(body: LinearLayout, sel: Canvas
         val hs = HorizontalScrollView(context).apply {
             isHorizontalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_NEVER
-            setPadding(0, dp(2), 0, dp(6))
+            setPadding(0, dp(6), 0, dp(6))
         }
         blendScrollRef = hs
         bindScrollMemory("layer_blend_modes", hs)
@@ -100,7 +100,7 @@ internal fun ToolPanelHost.buildLayerBlendToolUi(body: LinearLayout, sel: Canvas
                 label = bm.label,
                 active = bm == activeInit,
                 widthDp = 86,
-                heightDp = 72
+                heightDp = 68
             ) {
                 if (currentLayerBlend() == bm) return@createProBoxyCard
                 updateTargetLayersLive { cur -> cur.copyBase(blendMode = bm) }
@@ -169,7 +169,7 @@ internal fun ToolPanelHost.buildBlurToolUi(body: LinearLayout, isBackground: Boo
         val d = isDark()
         val modeHs = HorizontalScrollView(context).apply {
             isHorizontalScrollBarEnabled = false
-            setPadding(0, dp(2), 0, dp(4))
+            setPadding(0, dp(4), 0, dp(4))
         }
         val modeKey = if (isBackground) "blur_modes_bg" else "blur_modes_img"
         bindScrollMemory(modeKey, modeHs)
@@ -208,7 +208,7 @@ internal fun ToolPanelHost.buildBlurToolUi(body: LinearLayout, isBackground: Boo
                         label = shortLabel,
                         active = active,
                         widthDp = 84,
-                        heightDp = 72
+                        heightDp = 68
                     ) {
                         applyBlurUpdate {
                             it.copy(
@@ -382,7 +382,7 @@ internal fun ToolPanelHost.buildColorGradingToolUi(body: LinearLayout, isGlobalE
 
         val presetHs = HorizontalScrollView(context).apply {
             isHorizontalScrollBarEnabled = false
-            setPadding(0, dp(2), 0, dp(6))
+            setPadding(0, dp(6), 0, dp(6))
         }
         bindScrollMemory(if (isGlobalEffects) "cg_presets_fx" else "cg_presets_layer", presetHs)
         val presetRow = LinearLayout(context).apply {

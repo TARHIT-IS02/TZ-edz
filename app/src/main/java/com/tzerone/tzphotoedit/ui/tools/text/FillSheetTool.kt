@@ -226,7 +226,7 @@ internal fun ToolPanelHost.openFillSheet(body: LinearLayout, isBackground: Boole
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 dp(36)
-            ).apply { bottomMargin = dp(4) }
+            ).apply { bottomMargin = dp(6) }
             setPadding(dp(2), 0, dp(2), 0)
         }
 
@@ -385,7 +385,7 @@ internal fun ToolPanelHost.openFillSheet(body: LinearLayout, isBackground: Boole
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             )
-            setPadding(0, dp(1), 0, dp(6))
+            setPadding(0, dp(1), 0, dp(10))
         }
         val btnSegColor = TextView(context).apply {
             text = "Color"
@@ -411,7 +411,7 @@ internal fun ToolPanelHost.openFillSheet(body: LinearLayout, isBackground: Boole
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            )
+            ).apply { bottomMargin = dp(10) }
         }
 
         val stripFrame = LinearLayout(context).apply {
@@ -525,8 +525,8 @@ internal fun ToolPanelHost.openFillSheet(body: LinearLayout, isBackground: Boole
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(4); bottomMargin = dp(4) }
-            setPadding(dp(8), dp(7), dp(8), dp(7))
+            ).apply { topMargin = dp(0); bottomMargin = dp(4) }
+            setPadding(dp(8), dp(8), dp(8), dp(8))
             background = GradientDrawable().apply {
                 setColor(if (d) Color.parseColor("#242428") else ThemeManager.cardElevatedBg(false))
                 setStroke(dp(1), if (d) Color.parseColor("#37363B") else ThemeManager.borderColor(false))
@@ -539,7 +539,7 @@ internal fun ToolPanelHost.openFillSheet(body: LinearLayout, isBackground: Boole
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(6) }
+            ).apply { bottomMargin = dp(8) }
         }
         val toneTabLabels = listOf("Shades", "Tints", "Tones")
         val toneTabViews = ArrayList<TextView>(3)
