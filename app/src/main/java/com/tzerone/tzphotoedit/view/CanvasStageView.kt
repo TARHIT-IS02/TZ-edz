@@ -394,6 +394,7 @@ class CanvasStageView @JvmOverloads constructor(
     internal var mirrorAxisInitialized: Boolean = false
     internal var mirrorDraggingAxis: Boolean = false
     internal var mirrorAutoMerge: Boolean = true
+    var onMirrorAxisChanged: ((oldAxisX: Float, newAxisX: Float) -> Unit)? = null
     internal val vectorPaintBrushConfig = BrushConfig(
         color = Color.BLACK,
         width = 18f,
@@ -419,6 +420,8 @@ class CanvasStageView @JvmOverloads constructor(
         get() = vectorPaintBrushConfig.width
         set(value) { vectorPaintBrushConfig.width = value }
     internal var vectorPaintAutoUnite: Boolean = true
+    internal var vectorPaintSmoothing: Int = 75
+    internal var vectorPaintKeepSelected: Boolean = true
     internal var vectorEraserWidth: Float
         get() = vectorEraserBrushConfig.width
         set(value) { vectorEraserBrushConfig.width = value }
@@ -623,6 +626,20 @@ class CanvasStageView @JvmOverloads constructor(
     internal var liveCornerDragFraction: Float = 0f
     internal var penDragActive: Boolean = false
     var onLiveCornerRadiusChanged: ((Int) -> Unit)? = null
+    internal var liveCornerAllMode: Boolean = true
+    internal var liveCornerSelectedIdx: Int = -1
+    internal var liveCornerActiveDrag: Boolean = false
+    internal var liveCornerDragCornerIdx: Int = -1
+    internal var liveCornerDragStartRadii: FloatArray = FloatArray(4)
+    internal var liveCornerDragRadiusPx: Float = 0f
+    internal var liveCornerDragMaxPx: Float = 1f
+    internal var liveCornerDragAtMax: Boolean = false
+    internal var liveCornerDragTipX: Float = 0f
+    internal var liveCornerDragTipY: Float = 0f
+    internal var liveCornerLastTapTimeMs: Long = 0L
+    internal var liveCornerLastTapIdx: Int = -1
+    internal var liveCornerWidgetMoved: Boolean = false
+    var onLiveCornerModeChanged: ((allCorners: Boolean, selectedCornerIdx: Int, radiusPx: Float) -> Unit)? = null
     internal var activeBezierPart = 0 // 0 = anchor, 1 = ctrlIn, 2 = ctrlOut, 3 = moveShape
     internal var bezierMoveStartProjX = 0f
     internal var bezierMoveStartProjY = 0f
@@ -632,6 +649,10 @@ class CanvasStageView @JvmOverloads constructor(
     internal var bezierClosingCandidate = false
     internal var bezierTouchDownViewX = 0f
     internal var bezierTouchDownViewY = 0f
+    internal var curvatureLastTapTimeMs: Long = 0L
+    internal var curvatureLastTapSubpathIdx: Int = -1
+    internal var curvatureLastTapNodeIdx: Int = -1
+    internal var curvatureDragMoved: Boolean = false
     internal var eyedropperX = Float.NaN
     internal var eyedropperY = Float.NaN
     internal var eyedropperColor = Color.WHITE

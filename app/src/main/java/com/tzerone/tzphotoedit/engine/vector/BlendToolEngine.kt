@@ -5,25 +5,33 @@ import com.tzerone.tzphotoedit.model.ArrowLayer
 import com.tzerone.tzphotoedit.model.BezierLayer
 import com.tzerone.tzphotoedit.model.CanvasLayer
 import com.tzerone.tzphotoedit.model.FillType
-import com.tzerone.tzphotoedit.model.GradientFill
 import com.tzerone.tzphotoedit.model.MediaImportHelper
 import com.tzerone.tzphotoedit.model.ProjectState
 import com.tzerone.tzphotoedit.model.ShapeLayer
 import com.tzerone.tzphotoedit.model.TextLayer
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 /**
  * Pure Kotlin Adobe Illustrator-style Blend Tool (W) engine.
- * Generates smooth interpolated intermediate layers between 2 or more selected objects
- * (position, size, rotation, opacity, fill color, stroke color/width, and corner radius).
+ * Supports all 3 Illustrator Spacing modes (Smooth Color, Specified Steps, Specified Distance),
+ * Orientation (Align to Page / Align to Path), and Reverse Spine stacking order.
  */
 object BlendToolEngine {
 
     enum class BlendSpacingMode(val label: String) {
+        SMOOTH_COLOR("Smooth Color"),
         SPECIFIED_STEPS("Steps"),
-        SMOOTH_COLOR("Smooth Color")
+        SPECIFIED_DISTANCE("Distance")
+    }
+
+    enum class BlendOrientation(val label: String) {
+        ALIGN_TO_PAGE("Align to Page"),
+        ALIGN_TO_PATH("Align to Path")
     }
 
     fun isBlendSupported(layer: CanvasLayer?): Boolean {
@@ -33,14 +41,36 @@ object BlendToolEngine {
             layer is TextLayer
     }
 
+    fun computeStepCount(
+        a: CanvasLayer,
+        b: CanvasLayer,
+        mode: BlendSpacingMode,
+        steps: Int = 16,
+        distancePx: Float = 24f
+    ): Int {
+        return when (mode) {
+            BlendSpacingMode.SPECIFIED_STEPS -> steps.coerceIn(1, 200)
+            BlendSpacingMode.SMOOTH_COLOR -> computeSmoothColorSteps(a, b)
+            BlendSpacingMode.SPECIFIED_DISTANCE -> {
+                val dist = hypot(b.x - a.x, b.y - a.y)
+                val safeStep = distancePx.coerceIn(2f, 500f)
+                (floor(dist / safeStep).toInt() - 1).coerceIn(1, 200)
+            }
+        }
+    }
+
     fun generateBlend(
         project: ProjectState,
         selectedIds: Set<String>,
-        steps: Int = 8,
-        mode: BlendSpacingMode = BlendSpacingMode.SPECIFIED_STEPS
+        steps: Int = 16,
+        mode: BlendSpacingMode = BlendSpacingMode.SPECIFIED_STEPS,
+        distancePx: Float = 24f,
+        orientation: BlendOrientation = BlendOrientation.ALIGN_TO_PAGE,
+        reverseSpine: Boolean = false
     ): Pair<ProjectState, Set<String>>? {
-        val sources = project.layers.filter { it.id in selectedIds && isBlendSupported(it) }
-        if (sources.size < 2) return null
+        val rawSources = project.layers.filter { it.id in selectedIds && isBlendSupported(it) }
+        if (rawSources.size < 2) return null
+        val sources = if (reverseSpine) rawSources.reversed() else rawSources
 
         val generated = ArrayList<CanvasLayer>()
         val generatedIds = LinkedHashSet<String>()
@@ -51,10 +81,8 @@ object BlendToolEngine {
         for (pairIdx in 0 until sources.lastIndex) {
             val a = sources[pairIdx]
             val b = sources[pairIdx + 1]
-            val stepCount = when (mode) {
-                BlendSpacingMode.SPECIFIED_STEPS -> steps.coerceIn(1, 64)
-                BlendSpacingMode.SMOOTH_COLOR -> computeSmoothColorSteps(a, b)
-            }
+            val stepCount = computeStepCount(a, b, mode, steps, distancePx)
+            val spineAngleDeg = (atan2((b.y - a.y).toDouble(), (b.x - a.x).toDouble()) * 180.0 / PI).toFloat()
             for (s in 1..stepCount) {
                 val t = s.toFloat() / (stepCount + 1).toFloat()
                 val blended = interpolateLayer(
@@ -62,7 +90,9 @@ object BlendToolEngine {
                     b = b,
                     t = t,
                     newId = "blend_${stamp}_${seq}_${outCounter}",
-                    newName = "Blend Step ${outCounter + 1}"
+                    newName = "Blend Step ${outCounter + 1}",
+                    orientation = orientation,
+                    spineAngleDeg = spineAngleDeg
                 )
                 generated.add(blended)
                 generatedIds.add(blended.id)
@@ -72,12 +102,13 @@ object BlendToolEngine {
 
         if (generated.isEmpty()) return null
 
-        // Insert blended steps neatly between the first and last source layer in stack order
+        val orderedGenerated = if (reverseSpine) generated.reversed() else generated
+        // Insert blended steps neatly between the source layers in stack order
         val insertIdx = project.layers.indexOfLast { it.id in selectedIds }.coerceAtLeast(0)
-        val newLayers = ArrayList<CanvasLayer>(project.layers.size + generated.size)
+        val newLayers = ArrayList<CanvasLayer>(project.layers.size + orderedGenerated.size)
         for (i in project.layers.indices) {
             if (i == insertIdx) {
-                newLayers.addAll(generated)
+                newLayers.addAll(orderedGenerated)
             }
             newLayers.add(project.layers[i])
         }
@@ -91,7 +122,7 @@ object BlendToolEngine {
         val dg = abs(Color.green(cA) - Color.green(cB)).toFloat()
         val db = abs(Color.blue(cA) - Color.blue(cB)).toFloat()
         val dist = hypot(dr, hypot(dg, db))
-        return (dist / 10f).roundToInt().coerceIn(6, 48)
+        return (dist / 6.5f).roundToInt().coerceIn(8, 96)
     }
 
     private fun extractPrimaryColor(layer: CanvasLayer): Int {
@@ -125,13 +156,18 @@ object BlendToolEngine {
         b: CanvasLayer,
         t: Float,
         newId: String,
-        newName: String
+        newName: String,
+        orientation: BlendOrientation,
+        spineAngleDeg: Float
     ): CanvasLayer {
         val nx = lerp(a.x, b.x, t)
         val ny = lerp(a.y, b.y, t)
         val nw = lerp(a.width, b.width, t).coerceAtLeast(1f)
         val nh = lerp(a.height, b.height, t).coerceAtLeast(1f)
-        val nRot = lerpAngleDeg(a.rotation, b.rotation, t)
+        val nRot = when (orientation) {
+            BlendOrientation.ALIGN_TO_PAGE -> lerpAngleDeg(a.rotation, b.rotation, t)
+            BlendOrientation.ALIGN_TO_PATH -> lerpAngleDeg(a.rotation, b.rotation, t) + spineAngleDeg
+        }
         val nOp = lerp(a.opacity.toFloat(), b.opacity.toFloat(), t).roundToInt().coerceIn(0, 100)
 
         return when {
@@ -248,7 +284,6 @@ object BlendToolEngine {
                 )
             }
             else -> {
-                // Cross-type fallback: smoothly interpolate transform, opacity & primary color
                 val nColor = lerpColor(extractPrimaryColor(a), extractPrimaryColor(b), t)
                 when (a) {
                     is ShapeLayer -> a.copy(id = newId, name = newName, x = nx, y = ny, width = nw, height = nh, rotation = nRot, opacity = nOp, color = nColor, gradient = a.gradient, groupId = null)

@@ -350,6 +350,164 @@ object VectorPathNodeEditor {
         return subpaths.toMutableList().apply { this[subpathIdx] = sp.copy(nodes = nextList) }
     }
 
+    /**
+     * Returns true when [node] currently has extended Bézier curve handles.
+     */
+    fun isSmoothNode(node: EditableNode, eps: Float = 1e-4f): Boolean {
+        return abs(node.ctrlInX - node.x) > eps ||
+            abs(node.ctrlInY - node.y) > eps ||
+            abs(node.ctrlOutX - node.x) > eps ||
+            abs(node.ctrlOutY - node.y) > eps
+    }
+
+    /**
+     * Computes Adobe Illustrator Curvature-style collinear smooth tangent handles
+     * for [nodeIdx] using chord-weighted Catmull-Rom continuity in aspect-corrected space.
+     * Sharp neighbors are never modified.
+     */
+    private fun computeSmoothHandlesForNode(
+        nodes: List<EditableNode>,
+        closed: Boolean,
+        nodeIdx: Int,
+        aspectW: Float,
+        aspectH: Float,
+        tension: Float = 0.34f
+    ): EditableNode {
+        val cur = nodes[nodeIdx]
+        val w = aspectW.coerceAtLeast(1f)
+        val h = aspectH.coerceAtLeast(1f)
+        val prevIdx = if (nodeIdx > 0) nodeIdx - 1 else if (closed) nodes.lastIndex else -1
+        val nextIdx = if (nodeIdx < nodes.lastIndex) nodeIdx + 1 else if (closed) 0 else -1
+        val prev = if (prevIdx >= 0 && prevIdx != nodeIdx) nodes[prevIdx] else null
+        val next = if (nextIdx >= 0 && nextIdx != nodeIdx) nodes[nextIdx] else null
+
+        val cx = cur.x * w
+        val cy = cur.y * h
+        val px = prev?.let { it.x * w }
+        val py = prev?.let { it.y * h }
+        val nx = next?.let { it.x * w }
+        val ny = next?.let { it.y * h }
+
+        val tx: Float
+        val ty: Float
+        when {
+            px != null && py != null && nx != null && ny != null -> {
+                tx = nx - px
+                ty = ny - py
+            }
+            nx != null && ny != null -> {
+                tx = nx - cx
+                ty = ny - cy
+            }
+            px != null && py != null -> {
+                tx = cx - px
+                ty = cy - py
+            }
+            else -> return cur
+        }
+        val tLen = hypot(tx, ty)
+        if (tLen < 1e-4f) return cur
+        val ux = tx / tLen
+        val uy = ty / tLen
+
+        val prevDist = if (px != null && py != null) hypot(cx - px, cy - py) * tension else 0f
+        val nextDist = if (nx != null && ny != null) hypot(nx - cx, ny - cy) * tension else 0f
+
+        val inX = if (prev != null) (cx - ux * prevDist) / w else cur.x
+        val inY = if (prev != null) (cy - uy * prevDist) / h else cur.y
+        val outX = if (next != null) (cx + ux * nextDist) / w else cur.x
+        val outY = if (next != null) (cy + uy * nextDist) / h else cur.y
+
+        return cur.copy(ctrlInX = inX, ctrlInY = inY, ctrlOutX = outX, ctrlOutY = outY)
+    }
+
+    /**
+     * Refreshes smooth handles on [nodeIdx] and any adjacent smooth neighbors.
+     */
+    fun refreshCurvatureNeighbors(
+        subpaths: List<EditableSubpath>,
+        subpathIdx: Int,
+        nodeIdx: Int,
+        aspectW: Float = 1f,
+        aspectH: Float = 1f
+    ): List<EditableSubpath> {
+        if (subpathIdx !in subpaths.indices) return subpaths
+        val sp = subpaths[subpathIdx]
+        val n = sp.nodes.size
+        if (nodeIdx !in sp.nodes.indices || n < 2) return subpaths
+        val nextList = sp.nodes.toMutableList()
+        val prevIdx = if (nodeIdx > 0) nodeIdx - 1 else if (sp.closed) n - 1 else -1
+        val nextIdx = if (nodeIdx < n - 1) nodeIdx + 1 else if (sp.closed) 0 else -1
+        val targets = listOf(nodeIdx, prevIdx, nextIdx).filter { it in nextList.indices }.distinct()
+        for (idx in targets) {
+            if (isSmoothNode(nextList[idx])) {
+                nextList[idx] = computeSmoothHandlesForNode(nextList, sp.closed, idx, aspectW, aspectH)
+            }
+        }
+        return subpaths.toMutableList().apply { this[subpathIdx] = sp.copy(nodes = nextList) }
+    }
+
+    /**
+     * Exact Adobe Illustrator Curvature Tool double-click toggle:
+     * converts a sharp corner anchor to a smooth curve anchor (and vice versa),
+     * keeping adjacent smooth segments continuous while leaving sharp corners razor-sharp.
+     */
+    fun toggleCurvatureNodeSmooth(
+        subpaths: List<EditableSubpath>,
+        subpathIdx: Int,
+        nodeIdx: Int,
+        aspectW: Float = 1f,
+        aspectH: Float = 1f
+    ): List<EditableSubpath> {
+        if (subpathIdx !in subpaths.indices) return subpaths
+        val sp = subpaths[subpathIdx]
+        if (nodeIdx !in sp.nodes.indices || sp.nodes.size < 2) return subpaths
+        val nextList = sp.nodes.toMutableList()
+        val cur = nextList[nodeIdx]
+        nextList[nodeIdx] = if (isSmoothNode(cur)) {
+            cur.copy(ctrlInX = cur.x, ctrlInY = cur.y, ctrlOutX = cur.x, ctrlOutY = cur.y)
+        } else {
+            computeSmoothHandlesForNode(nextList, sp.closed, nodeIdx, aspectW, aspectH)
+        }
+        val intermediate = subpaths.toMutableList().apply { this[subpathIdx] = sp.copy(nodes = nextList) }
+        return refreshCurvatureNeighbors(intermediate, subpathIdx, nodeIdx, aspectW, aspectH)
+    }
+
+    /**
+     * Moves an anchor point in Adobe Illustrator Curvature mode, automatically
+     * updating tangent handles on the moved node (if smooth) and its smooth neighbors.
+     */
+    fun moveCurvatureNode(
+        subpaths: List<EditableSubpath>,
+        subpathIdx: Int,
+        nodeIdx: Int,
+        newNormX: Float,
+        newNormY: Float,
+        aspectW: Float = 1f,
+        aspectH: Float = 1f
+    ): List<EditableSubpath> {
+        if (subpathIdx !in subpaths.indices) return subpaths
+        val sp = subpaths[subpathIdx]
+        if (nodeIdx !in sp.nodes.indices || !newNormX.isFinite() || !newNormY.isFinite()) return subpaths
+        val safeNX = newNormX.coerceIn(-4f, 4f)
+        val safeNY = newNormY.coerceIn(-4f, 4f)
+        val old = sp.nodes[nodeIdx]
+        val dx = safeNX - old.x
+        val dy = safeNY - old.y
+        val moved = old.copy(
+            x = safeNX,
+            y = safeNY,
+            ctrlInX = old.ctrlInX + dx,
+            ctrlInY = old.ctrlInY + dy,
+            ctrlOutX = old.ctrlOutX + dx,
+            ctrlOutY = old.ctrlOutY + dy
+        )
+        val nextList = sp.nodes.toMutableList()
+        nextList[nodeIdx] = moved
+        val intermediate = subpaths.toMutableList().apply { this[subpathIdx] = sp.copy(nodes = nextList) }
+        return refreshCurvatureNeighbors(intermediate, subpathIdx, nodeIdx, aspectW, aspectH)
+    }
+
     fun deleteNode(
         subpaths: List<EditableSubpath>,
         subpathIdx: Int,
@@ -875,5 +1033,113 @@ object VectorPathNodeEditor {
             bisectorY = by,
             maxPullDist = maxPull
         )
+    }
+
+    /**
+     * Parametric Adobe Illustrator-style Live Corner handle descriptor.
+     * Supports both All-Corners symmetric rounding and Single-Corner independent rounding.
+     */
+    data class ParametricCornerWidget(
+        val cornerIdx: Int,        // 0=TL, 1=TR, 2=BR, 3=BL (or mapped corner slot % 4)
+        val anchorX: Float,        // sharp corner vertex X in local layer px
+        val anchorY: Float,        // sharp corner vertex Y in local layer px
+        val handleX: Float,        // widget center X in local layer px (rides inward with radius)
+        val handleY: Float,        // widget center Y in local layer px
+        val bisectorX: Float,      // unit inward bisector X
+        val bisectorY: Float,      // unit inward bisector Y
+        val currentRadiusPx: Float,
+        val maxRadiusPx: Float,
+        val subpathIdx: Int = 0,
+        val nodeIdx: Int = -1
+    )
+
+    /**
+     * Computes ALL Adobe Illustrator-style Live Corner widgets for a ShapeLayer so all sharp
+     * corners show concentric white/blue drag dots simultaneously (matching Direct Selection).
+     */
+    fun computeAllLiveCornerWidgets(
+        shape: com.tzerone.tzphotoedit.model.ShapeLayer,
+        minOffsetPx: Float = 26f
+    ): List<ParametricCornerWidget> {
+        val w = (if (shape.width.isFinite()) shape.width else 1f).coerceAtLeast(1f)
+        val h = (if (shape.height.isFinite()) shape.height else 1f).coerceAtLeast(1f)
+        val hw = w * 0.5f
+        val hh = h * 0.5f
+        val maxR = (minOf(w, h) * 0.5f).coerceAtLeast(1f)
+        val effRadii = ShapeCornerRadiusEngine.resolveEffectiveRadii(shape)
+
+        if (shape.customVectorPath == null &&
+            shape.shapeLabel == com.tzerone.tzphotoedit.model.BoundedShapeLabel.RECT
+        ) {
+            val invSqrt2 = 0.70710677f
+            val corners = arrayOf(
+                floatArrayOf(-hw, -hh, invSqrt2, invSqrt2),   // 0: TL
+                floatArrayOf(hw, -hh, -invSqrt2, invSqrt2),   // 1: TR
+                floatArrayOf(hw, hh, -invSqrt2, -invSqrt2),   // 2: BR
+                floatArrayOf(-hw, hh, invSqrt2, -invSqrt2)    // 3: BL
+            )
+            return corners.mapIndexed { idx, c ->
+                val r = effRadii[idx].coerceIn(0f, maxR)
+                val safeMin = minOffsetPx.coerceAtMost(maxR * 0.65f)
+                // Ride smoothly inward along the 45-degree bisector toward the arc center as R grows
+                val dist = (safeMin + r * 0.92f).coerceAtMost(maxR * 1.18f)
+                ParametricCornerWidget(
+                    cornerIdx = idx,
+                    anchorX = c[0],
+                    anchorY = c[1],
+                    handleX = c[0] + c[2] * dist,
+                    handleY = c[1] + c[3] * dist,
+                    bisectorX = c[2],
+                    bisectorY = c[3],
+                    currentRadiusPx = r,
+                    maxRadiusPx = maxR,
+                    subpathIdx = 0,
+                    nodeIdx = idx
+                )
+            }
+        }
+
+        val subpaths = try {
+            extractSubpaths(shape)
+        } catch (_: Throwable) {
+            emptyList()
+        }
+        val out = ArrayList<ParametricCornerWidget>(8)
+        var slot = 0
+        for (spIdx in subpaths.indices) {
+            val sp = subpaths[spIdx]
+            if (sp.nodes.size < 3) continue
+            for (nIdx in sp.nodes.indices) {
+                val cIdx = slot % 4
+                val curR = effRadii[cIdx].coerceIn(0f, maxR)
+                val lc = computeLiveCornerWidget(
+                    width = w,
+                    height = h,
+                    subpaths = subpaths,
+                    subpathIdx = spIdx,
+                    nodeIdx = nIdx,
+                    currentFraction = (curR / maxR).coerceIn(0f, 1f),
+                    minOffsetPx = minOffsetPx
+                ) ?: continue
+                out.add(
+                    ParametricCornerWidget(
+                        cornerIdx = cIdx,
+                        anchorX = lc.anchorX,
+                        anchorY = lc.anchorY,
+                        handleX = lc.handleX,
+                        handleY = lc.handleY,
+                        bisectorX = lc.bisectorX,
+                        bisectorY = lc.bisectorY,
+                        currentRadiusPx = curR,
+                        maxRadiusPx = maxR,
+                        subpathIdx = spIdx,
+                        nodeIdx = nIdx
+                    )
+                )
+                slot++
+                if (out.size >= 16) return out
+            }
+        }
+        return out
     }
 }

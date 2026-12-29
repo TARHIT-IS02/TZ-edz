@@ -430,6 +430,7 @@ internal fun CanvasStageView.handleBezierTouchImpl(event: MotionEvent, px: Float
             bezierClosingCandidate = false
             bezierTouchDownViewX = event.x
             bezierTouchDownViewY = event.y
+            curvatureDragMoved = false
             if (bezierActionMode == 2) {
                 activeVertexIndex = 0
                 activeBezierPart = 3
@@ -535,6 +536,26 @@ internal fun CanvasStageView.handleBezierTouchImpl(event: MotionEvent, px: Float
                     onBeforeTransform?.invoke()
                     bezierSnapshotSent = true
                 }
+                val moveDist = hypot(event.x - bezierTouchDownViewX, event.y - bezierTouchDownViewY)
+                if (moveDist >= dpPx(4f)) curvatureDragMoved = true
+                if (bezierActionMode == 3 && activeBezierPart == 0 && !penDragActive) {
+                    val nodes = sel.anchors.map {
+                        com.tzerone.tzphotoedit.engine.VectorPathNodeEditor.EditableNode(
+                            it.x, it.y, it.ctrlInX, it.ctrlInY, it.ctrlOutX, it.ctrlOutY
+                        )
+                    }
+                    val spList = listOf(
+                        com.tzerone.tzphotoedit.engine.VectorPathNodeEditor.EditableSubpath(nodes, sel.closed)
+                    )
+                    val updatedSps = com.tzerone.tzphotoedit.engine.VectorPathNodeEditor.moveCurvatureNode(
+                        spList, 0, activeVertexIndex, np.x, np.y, sel.width, sel.height
+                    )
+                    val updatedAnchors = updatedSps[0].nodes.map {
+                        BezierAnchor(it.x, it.y, it.ctrlInX, it.ctrlInY, it.ctrlOutX, it.ctrlOutY)
+                    }
+                    onLayerTransform?.invoke(sel.copy(anchors = updatedAnchors))
+                    return
+                }
                 val list = sel.anchors.toMutableList()
                 val old = list[activeVertexIndex]
                 list[activeVertexIndex] = when {
@@ -570,6 +591,38 @@ internal fun CanvasStageView.handleBezierTouchImpl(event: MotionEvent, px: Float
         MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
             penDragActive = false
             onActiveSnapGuidesChanged?.invoke(null, null)
+            if (bezierActionMode == 3 && activeBezierPart == 0 && activeVertexIndex in sel.anchors.indices &&
+                !curvatureDragMoved && event.actionMasked == MotionEvent.ACTION_UP
+            ) {
+                val nowMs = android.os.SystemClock.uptimeMillis()
+                val sameNode = (curvatureLastTapSubpathIdx == -2 &&
+                    activeVertexIndex == curvatureLastTapNodeIdx &&
+                    (nowMs - curvatureLastTapTimeMs) < 360L)
+                curvatureLastTapTimeMs = nowMs
+                curvatureLastTapSubpathIdx = -2
+                curvatureLastTapNodeIdx = activeVertexIndex
+                if (sameNode) {
+                    val nodes = sel.anchors.map {
+                        com.tzerone.tzphotoedit.engine.VectorPathNodeEditor.EditableNode(
+                            it.x, it.y, it.ctrlInX, it.ctrlInY, it.ctrlOutX, it.ctrlOutY
+                        )
+                    }
+                    val spList = listOf(
+                        com.tzerone.tzphotoedit.engine.VectorPathNodeEditor.EditableSubpath(nodes, sel.closed)
+                    )
+                    val toggled = com.tzerone.tzphotoedit.engine.VectorPathNodeEditor.toggleCurvatureNodeSmooth(
+                        spList, 0, activeVertexIndex, sel.width, sel.height
+                    )
+                    val updatedAnchors = toggled[0].nodes.map {
+                        BezierAnchor(it.x, it.y, it.ctrlInX, it.ctrlInY, it.ctrlOutX, it.ctrlOutY)
+                    }
+                    onBeforeTransform?.invoke()
+                    onLayerTransform?.invoke(CanvasStageView.recomputeBezierBounds(sel.copy(anchors = updatedAnchors)))
+                    onTransformEnd?.invoke()
+                    curvatureLastTapTimeMs = 0L
+                }
+            }
+            curvatureDragMoved = false
             if (bezierClosingCandidate && event.actionMasked == MotionEvent.ACTION_UP) {
                 onBeforeTransform?.invoke()
                 val closedLayer = sel.copy(closed = true)
@@ -775,33 +828,41 @@ internal fun CanvasStageView.handleShapeNodeTouchImpl(event: MotionEvent, sel: S
                 bezierMoveOrigY = safeY
                 return
             }
-            // Check Adobe Illustrator Live Corner rounding widget hit on currently selected anchor first
-            if (activeShapeSubpathIdx in subpaths.indices && activeVertexIndex in subpaths[activeShapeSubpathIdx].nodes.indices) {
-                val lcW = com.tzerone.tzphotoedit.engine.VectorPathNodeEditor.computeLiveCornerWidget(
-                    width = safeW,
-                    height = safeH,
-                    subpaths = subpaths,
-                    subpathIdx = activeShapeSubpathIdx,
-                    nodeIdx = activeVertexIndex,
-                    currentFraction = 0f,
-                    minOffsetPx = 28f * uiInvScale
-                )
-                if (lcW != null) {
-                    val distLc = kotlin.math.hypot(sx * safeW - lcW.handleX, sy * safeH - lcW.handleY)
-                    if (distLc <= maxOf(hitThresh * 1.15f, 20f * uiInvScale)) {
-                        activeBezierPart = 4
-                        liveCornerBaseSps = subpaths
-                        liveCornerSpIdx = lcW.subpathIdx
-                        liveCornerNodeIdx = lcW.nodeIdx
-                        liveCornerBisectorX = lcW.bisectorX
-                        liveCornerBisectorY = lcW.bisectorY
-                        liveCornerAnchorX = lcW.anchorX
-                        liveCornerAnchorY = lcW.anchorY
-                        liveCornerMaxPull = lcW.maxPullDist
-                        liveCornerDragFraction = 0f
-                        invalidate()
-                        return
-                    }
+            curvatureDragMoved = false
+            // Check Adobe Illustrator-style Live Corner widgets across ALL sharp corners first (skip in Curvature mode)
+            val allLc = if (bezierActionMode == 3) emptyList() else com.tzerone.tzphotoedit.engine.VectorPathNodeEditor.computeAllLiveCornerWidgets(
+                shape = sel,
+                minOffsetPx = 28f * uiInvScale
+            )
+            if (allLc.isNotEmpty()) {
+                val touchR = maxOf(hitThresh * 1.25f, 28f * uiInvScale)
+                val lcHit = allLc.minByOrNull {
+                    kotlin.math.hypot(sx * safeW - it.handleX, sy * safeH - it.handleY)
+                }?.takeIf {
+                    kotlin.math.hypot(sx * safeW - it.handleX, sy * safeH - it.handleY) <= touchR
+                }
+                if (lcHit != null) {
+                    val effRadii = com.tzerone.tzphotoedit.engine.ShapeCornerRadiusEngine.resolveEffectiveRadii(sel)
+                    activeBezierPart = 4
+                    liveCornerDragCornerIdx = lcHit.cornerIdx
+                    liveCornerDragStartRadii = effRadii.copyOf()
+                    liveCornerBaseSps = subpaths
+                    liveCornerSpIdx = lcHit.subpathIdx
+                    liveCornerNodeIdx = lcHit.nodeIdx
+                    liveCornerBisectorX = lcHit.bisectorX
+                    liveCornerBisectorY = lcHit.bisectorY
+                    liveCornerAnchorX = lcHit.anchorX
+                    liveCornerAnchorY = lcHit.anchorY
+                    liveCornerMaxPull = lcHit.maxRadiusPx
+                    liveCornerDragMaxPx = lcHit.maxRadiusPx
+                    liveCornerDragRadiusPx = lcHit.currentRadiusPx
+                    liveCornerDragAtMax = lcHit.currentRadiusPx >= lcHit.maxRadiusPx - 0.5f
+                    liveCornerDragTipX = sx * safeW
+                    liveCornerDragTipY = sy * safeH
+                    liveCornerWidgetMoved = false
+                    liveCornerActiveDrag = false
+                    invalidate()
+                    return
                 }
             }
             val hit = try {
@@ -821,7 +882,7 @@ internal fun CanvasStageView.handleShapeNodeTouchImpl(event: MotionEvent, sel: S
                 activeBezierPart = hit.part
                 onShapeNodeSelectionChanged?.invoke(hit.subpathIdx, hit.nodeIdx)
                 invalidate()
-            } else if (bezierActionMode == 0) {
+            } else if (bezierActionMode == 0 || bezierActionMode == 3) {
                 val segHit = try {
                     if (matVals3D != null) {
                         hitTestShapeSegmentProjected3D(sel, matVals3D, subpaths, planeX, planeY, hitThresh)
@@ -842,9 +903,9 @@ internal fun CanvasStageView.handleShapeNodeTouchImpl(event: MotionEvent, sel: S
                         )
                         if (insertedIdx >= 0) {
                             val finalSps = if (bezierActionMode == 3) {
-                                // Curvature mode: newly added point defaults to smooth Bézier curve
-                                com.tzerone.tzphotoedit.engine.VectorPathNodeEditor.toggleSmoothCorner(
-                                    nextSps, segHit.subpathIdx, insertedIdx
+                                // Curvature mode: newly added point defaults to smooth Catmull-Rom curve
+                                com.tzerone.tzphotoedit.engine.VectorPathNodeEditor.toggleCurvatureNodeSmooth(
+                                    nextSps, segHit.subpathIdx, insertedIdx, safeW, safeH
                                 )
                             } else nextSps
                             activeShapeSubpathIdx = segHit.subpathIdx
@@ -891,6 +952,9 @@ internal fun CanvasStageView.handleShapeNodeTouchImpl(event: MotionEvent, sel: S
                     } else {
                         activeVertexIndex = -1
                         activeBezierPart = 0
+                        liveCornerAllMode = true
+                        liveCornerSelectedIdx = -1
+                        onLiveCornerModeChanged?.invoke(true, -1, liveCornerDragRadiusPx)
                         onShapeNodeSelectionChanged?.invoke(activeShapeSubpathIdx, -1)
                         invalidate()
                     }
@@ -898,6 +962,9 @@ internal fun CanvasStageView.handleShapeNodeTouchImpl(event: MotionEvent, sel: S
             } else {
                 activeVertexIndex = -1
                 activeBezierPart = 0
+                liveCornerAllMode = true
+                liveCornerSelectedIdx = -1
+                onLiveCornerModeChanged?.invoke(true, -1, liveCornerDragRadiusPx)
                 onShapeNodeSelectionChanged?.invoke(activeShapeSubpathIdx, -1)
                 invalidate()
             }
@@ -920,34 +987,43 @@ internal fun CanvasStageView.handleShapeNodeTouchImpl(event: MotionEvent, sel: S
                 }
                 return
             }
-            if (activeBezierPart == 4 && liveCornerBaseSps != null) {
+            if (activeBezierPart == 4) {
                 if (!bezierSnapshotSent) {
                     onBeforeTransform?.invoke()
                     bezierSnapshotSent = true
                 }
-                val baseSps = liveCornerBaseSps ?: return
+                liveCornerWidgetMoved = true
+                liveCornerActiveDrag = true
+                val maxR = liveCornerDragMaxPx.coerceAtLeast(1f)
                 val dxPx = sx * safeW - liveCornerAnchorX
                 val dyPx = sy * safeH - liveCornerAnchorY
                 val proj = dxPx * liveCornerBisectorX + dyPx * liveCornerBisectorY
-                val frac = ((proj - 16f * uiInvScale) / maxOf(liveCornerMaxPull, 24f)).coerceIn(0f, 1f)
-                liveCornerDragFraction = frac
-                try {
-                    val nextSps = if (frac <= 0.01f) {
-                        baseSps
-                    } else {
-                        com.tzerone.tzphotoedit.engine.VectorPathNodeEditor.roundNodeCorner(
-                            baseSps, liveCornerSpIdx, liveCornerNodeIdx, frac
-                        ).first
+                val rawR = (proj - 12f * uiInvScale).coerceIn(0f, maxR)
+                val snappedR = if (rawR < 1.5f) 0f else if (rawR > maxR - 1.5f) maxR else rawR
+                liveCornerDragRadiusPx = snappedR
+                liveCornerDragAtMax = snappedR >= maxR - 0.5f
+                liveCornerDragTipX = sx * safeW
+                liveCornerDragTipY = sy * safeH
+                liveCornerDragFraction = (snappedR / maxR).coerceIn(0f, 1f)
+
+                val roundSingle = !liveCornerAllMode && liveCornerSelectedIdx == liveCornerDragCornerIdx
+                val nextRadii = if (roundSingle) {
+                    liveCornerDragStartRadii.copyOf().also { arr ->
+                        arr[liveCornerDragCornerIdx.coerceIn(0, 3)] = snappedR
                     }
-                    val cvp = com.tzerone.tzphotoedit.engine.VectorPathNodeEditor.subpathsToSerializedPath(nextSps, fillEvenOdd)
-                    onLayerTransform?.invoke(
-                        sel.copy(
-                            shapeLabel = com.tzerone.tzphotoedit.model.BoundedShapeLabel.CUSTOM_PATH,
-                            customVectorPath = cvp
-                        )
+                } else {
+                    floatArrayOf(snappedR, snappedR, snappedR, snappedR)
+                }
+                val uniformPct = ((snappedR / maxR) * 100f).toInt().coerceIn(0, 100)
+                onLayerTransform?.invoke(
+                    sel.copy(
+                        cornerRadii = nextRadii.toList(),
+                        cornerRadius = if (roundSingle) sel.cornerRadius else uniformPct,
+                        cornerLocked = !roundSingle
                     )
-                    onLiveCornerRadiusChanged?.invoke((frac * 100f).toInt().coerceIn(0, 100))
-                } catch (_: Throwable) {}
+                )
+                onLiveCornerRadiusChanged?.invoke(uniformPct)
+                onLiveCornerModeChanged?.invoke(liveCornerAllMode, liveCornerSelectedIdx, snappedR)
                 invalidate()
                 return
             }
@@ -960,15 +1036,28 @@ internal fun CanvasStageView.handleShapeNodeTouchImpl(event: MotionEvent, sel: S
                     val safeSpIdx = activeShapeSubpathIdx.coerceIn(0, subpaths.lastIndex)
                     val safeNodes = subpaths[safeSpIdx].nodes
                     if (activeVertexIndex !in safeNodes.indices) return
-                    val nextSps = com.tzerone.tzphotoedit.engine.VectorPathNodeEditor.moveNodeOrHandle(
-                        subpaths = subpaths,
-                        subpathIdx = safeSpIdx,
-                        nodeIdx = activeVertexIndex,
-                        part = activeBezierPart,
-                        newNormX = sx,
-                        newNormY = sy,
-                        symmetricHandles = bezierSymmetricHandles
-                    )
+                    curvatureDragMoved = true
+                    val nextSps = if (bezierActionMode == 3 && activeBezierPart == 0) {
+                        com.tzerone.tzphotoedit.engine.VectorPathNodeEditor.moveCurvatureNode(
+                            subpaths = subpaths,
+                            subpathIdx = safeSpIdx,
+                            nodeIdx = activeVertexIndex,
+                            newNormX = sx,
+                            newNormY = sy,
+                            aspectW = safeW,
+                            aspectH = safeH
+                        )
+                    } else {
+                        com.tzerone.tzphotoedit.engine.VectorPathNodeEditor.moveNodeOrHandle(
+                            subpaths = subpaths,
+                            subpathIdx = safeSpIdx,
+                            nodeIdx = activeVertexIndex,
+                            part = activeBezierPart,
+                            newNormX = sx,
+                            newNormY = sy,
+                            symmetricHandles = bezierSymmetricHandles
+                        )
+                    }
                     val cvp = com.tzerone.tzphotoedit.engine.VectorPathNodeEditor.subpathsToSerializedPath(nextSps, fillEvenOdd)
                     onLayerTransform?.invoke(
                         sel.copy(
@@ -984,8 +1073,83 @@ internal fun CanvasStageView.handleShapeNodeTouchImpl(event: MotionEvent, sel: S
         MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
             RenderCacheManager.setInteractiveDrag(false)
             onActiveSnapGuidesChanged?.invoke(null, null)
+            if (activeBezierPart == 4 && !liveCornerWidgetMoved) {
+                val nowMs = android.os.SystemClock.uptimeMillis()
+                val tappedIdx = liveCornerDragCornerIdx
+                val isDoubleTap = (tappedIdx == liveCornerLastTapIdx && (nowMs - liveCornerLastTapTimeMs) < 340L)
+                liveCornerLastTapTimeMs = nowMs
+                liveCornerLastTapIdx = tappedIdx
+                if (isDoubleTap) {
+                    val curLayer = project.layers.firstOrNull { it.id == sel.id } as? ShapeLayer ?: sel
+                    val maxR = liveCornerDragMaxPx.coerceAtLeast(1f)
+                    val effRadii = com.tzerone.tzphotoedit.engine.ShapeCornerRadiusEngine.resolveEffectiveRadii(curLayer)
+                    val targetR = if (effRadii[tappedIdx.coerceIn(0, 3)] > maxR * 0.5f) 0f else maxR
+                    val nextRadii = if (!liveCornerAllMode && liveCornerSelectedIdx == tappedIdx) {
+                        effRadii.copyOf().also { it[tappedIdx.coerceIn(0, 3)] = targetR }
+                    } else {
+                        floatArrayOf(targetR, targetR, targetR, targetR)
+                    }
+                    onBeforeTransform?.invoke()
+                    onLayerTransform?.invoke(
+                        curLayer.copy(
+                            cornerRadii = nextRadii.toList(),
+                            cornerRadius = ((targetR / maxR) * 100f).toInt().coerceIn(0, 100)
+                        )
+                    )
+                    onLiveCornerRadiusChanged?.invoke(((targetR / maxR) * 100f).toInt().coerceIn(0, 100))
+                    onTransformEnd?.invoke()
+                } else {
+                    // Single tap selects/toggles that individual corner (exact Adobe Illustrator behavior)
+                    if (!liveCornerAllMode && liveCornerSelectedIdx == tappedIdx) {
+                        liveCornerAllMode = true
+                        liveCornerSelectedIdx = -1
+                    } else {
+                        liveCornerAllMode = false
+                        liveCornerSelectedIdx = tappedIdx
+                    }
+                    val curRadii = com.tzerone.tzphotoedit.engine.ShapeCornerRadiusEngine.resolveEffectiveRadii(sel)
+                    val showR = if (liveCornerSelectedIdx in 0..3) curRadii[liveCornerSelectedIdx] else curRadii[0]
+                    onLiveCornerModeChanged?.invoke(liveCornerAllMode, liveCornerSelectedIdx, showR)
+                }
+            }
+            liveCornerActiveDrag = false
+            liveCornerWidgetMoved = false
+            if (bezierActionMode == 3 && activeBezierPart == 0 && activeVertexIndex >= 0 &&
+                !curvatureDragMoved && event.actionMasked == MotionEvent.ACTION_UP
+            ) {
+                val nowMs = android.os.SystemClock.uptimeMillis()
+                val sameNode = (activeShapeSubpathIdx == curvatureLastTapSubpathIdx &&
+                    activeVertexIndex == curvatureLastTapNodeIdx &&
+                    (nowMs - curvatureLastTapTimeMs) < 360L)
+                curvatureLastTapTimeMs = nowMs
+                curvatureLastTapSubpathIdx = activeShapeSubpathIdx
+                curvatureLastTapNodeIdx = activeVertexIndex
+                if (sameNode) {
+                    try {
+                        val curLayer = project.layers.firstOrNull { it.id == sel.id } as? ShapeLayer ?: sel
+                        val curSps = com.tzerone.tzphotoedit.engine.VectorPathNodeEditor.extractSubpaths(curLayer)
+                        if (activeShapeSubpathIdx in curSps.indices &&
+                            activeVertexIndex in curSps[activeShapeSubpathIdx].nodes.indices
+                        ) {
+                            onBeforeTransform?.invoke()
+                            val toggled = com.tzerone.tzphotoedit.engine.VectorPathNodeEditor.toggleCurvatureNodeSmooth(
+                                curSps, activeShapeSubpathIdx, activeVertexIndex, safeW, safeH
+                            )
+                            val bounded = com.tzerone.tzphotoedit.engine.VectorPathNodeEditor.applySubpathsAndRecomputeBounds(
+                                curLayer, toggled, curLayer.customVectorPath?.fillEvenOdd ?: fillEvenOdd
+                            )
+                            onLayerTransform?.invoke(bounded)
+                            onTransformEnd?.invoke()
+                            onShapeNodeSelectionChanged?.invoke(activeShapeSubpathIdx, activeVertexIndex)
+                        }
+                    } catch (_: Throwable) {}
+                    // Reset double-tap tracker so a 3rd tap doesn't re-toggle immediately
+                    curvatureLastTapTimeMs = 0L
+                }
+            }
+            curvatureDragMoved = false
             if (bezierSnapshotSent) {
-                if (activeBezierPart != 3 && subpaths.isNotEmpty()) {
+                if (activeBezierPart != 3 && activeBezierPart != 4 && subpaths.isNotEmpty()) {
                     try {
                         val curLayer = project.layers.firstOrNull { it.id == sel.id } as? ShapeLayer ?: sel
                         val curSps = com.tzerone.tzphotoedit.engine.VectorPathNodeEditor.extractSubpaths(curLayer)

@@ -76,6 +76,7 @@ internal fun ToolPanelHost.populateMirrorTool(
             canvasStage.mirrorEnabled = enabled
             if (!enabled) {
                 canvasStage.mirrorGroupId = null
+                canvasStage.mirrorDraggingAxis = false
             }
             canvasStage.invalidate()
         }
@@ -131,10 +132,12 @@ internal fun ToolPanelHost.populateMirrorTool(
                         shape = liveShape,
                         axisX = axisX,
                         mergeCenter = false,
-                        preferredGroupId = null,
-                        autoGroup = false
+                        preferredGroupId = canvasStage.mirrorGroupId,
+                        autoGroup = true
                     )
                     if (res != null) {
+                        canvasStage.mirrorGroupId = res.first.layers.firstOrNull { it.id == res.second }?.groupId
+                            ?: canvasStage.mirrorGroupId
                         updateProjectLive(res.first)
                         canvasStage.invalidate()
                     }
@@ -205,7 +208,8 @@ private fun ToolPanelHost.buildVectorDrawToolUi(
                 hardness = brush.hardness,
                 flow = brush.flow,
                 presetId = brush.presetId,
-                preferredGroupId = canvasStage.mirrorGroupId
+                preferredGroupId = canvasStage.mirrorGroupId,
+                smoothing = canvasStage.vectorPaintSmoothing
             )
             MirrorAndVectorPaintEngine.clearLivePreviewCache()
             if (res != null) {
@@ -217,9 +221,11 @@ private fun ToolPanelHost.buildVectorDrawToolUi(
                 }
                 canvasStage.pushVectorHistorySnapshot(preStrokeProject)
                 updateProjectLive(res.first)
-                res.second?.let { id ->
-                    onSelectLayerIds(setOf(id))
-                    onRestoreSelection(id)
+                if (canvasStage.vectorPaintKeepSelected) {
+                    res.second?.let { id ->
+                        onSelectLayerIds(setOf(id))
+                        onRestoreSelection(id)
+                    }
                 }
             }
         }
@@ -275,6 +281,8 @@ private fun ToolPanelHost.buildVectorDrawToolUi(
                 brush.opacity = 100
                 brush.flow = 100
                 canvasStage.vectorPaintAutoUnite = true
+                canvasStage.vectorPaintSmoothing = 75
+                canvasStage.vectorPaintKeepSelected = true
             }
             canvasStage.clearVectorHistory()
             updateProjectLive(baseProject)
@@ -571,6 +579,112 @@ private fun ToolPanelHost.buildVectorDrawToolUi(
         ) { v ->
             brush.width = v.toFloat()
             showLiveBrushPreview()
+        }
+        if (!isEraserMode) {
+            var smoothingCtrl: SliderControl? = null
+            val presetViews = mutableListOf<Pair<Int, TextView>>()
+            fun syncSmoothingChips(activeVal: Int) {
+                presetViews.forEach { (preset, tv) ->
+                    val active = preset == activeVal
+                    tv.setTextColor(if (active) Color.WHITE else txtSec)
+                    tv.background = GradientDrawable().apply {
+                        cornerRadius = dp(7).toFloat()
+                        setColor(if (active) accentPaint else panelSecBg)
+                        setStroke(dp(1), if (active) accentPaint else borderCol)
+                    }
+                }
+            }
+            smoothingCtrl = addTzPhotoEditSlider(
+                parent = left,
+                label = "smoothing",
+                min = 0,
+                max = 100,
+                current = canvasStage.vectorPaintSmoothing.coerceIn(0, 100),
+                formatValue = { "$it%" },
+                onStopTracking = { scheduleHideBrushPreview() }
+            ) { v ->
+                canvasStage.vectorPaintSmoothing = v
+                syncSmoothingChips(v)
+                val modeLabel = when {
+                    v == 0 -> "Accurate"
+                    v >= 85 -> "Ultra Smooth"
+                    v >= 50 -> "Smooth"
+                    else -> "Balanced"
+                }
+                showLiveBrushPreview("$modeLabel $v%")
+            }
+            val fidelityHintRow = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(2); bottomMargin = dp(4) }
+            }
+            fidelityHintRow.addView(TextView(context).apply {
+                text = "Accurate"
+                textSize = 10f
+                setTextColor(txtSec)
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            })
+            listOf(0, 35, 70, 100).forEach { preset ->
+                val chip = TextView(context).apply {
+                    text = "$preset%"
+                    textSize = 10f
+                    typeface = Typeface.DEFAULT_BOLD
+                    gravity = Gravity.CENTER
+                    setPadding(dp(8), dp(4), dp(8), dp(4))
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { marginStart = dp(4) }
+                    setOnClickListener {
+                        canvasStage.vectorPaintSmoothing = preset
+                        smoothingCtrl?.setValue?.invoke(preset)
+                        syncSmoothingChips(preset)
+                    }
+                }
+                presetViews.add(preset to chip)
+                fidelityHintRow.addView(chip)
+            }
+            fidelityHintRow.addView(TextView(context).apply {
+                text = "Smooth"
+                textSize = 10f
+                setTextColor(txtSec)
+                gravity = Gravity.END
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            })
+            syncSmoothingChips(canvasStage.vectorPaintSmoothing)
+            left.addView(fidelityHintRow)
+
+            val keepSelectedRow = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(10), dp(6), dp(10), dp(6))
+                background = GradientDrawable().apply {
+                    setColor(cardBgCol)
+                    cornerRadius = dp(9).toFloat()
+                    setStroke(dp(1), borderCol)
+                }
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(2); bottomMargin = dp(6) }
+            }
+            keepSelectedRow.addView(TextView(context).apply {
+                text = "Keep Selected"
+                textSize = 12f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(txtPri)
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            })
+            keepSelectedRow.addView(SwitchCompat(context).apply {
+                isChecked = canvasStage.vectorPaintKeepSelected
+                setOnCheckedChangeListener { _, checked ->
+                    canvasStage.vectorPaintKeepSelected = checked
+                }
+            })
+            left.addView(keepSelectedRow)
         }
         hardnessCtrl = addTzPhotoEditSlider(
             parent = left,

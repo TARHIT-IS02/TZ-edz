@@ -459,7 +459,14 @@ internal fun StageOverlayRenderer.drawShapeNodesOverlayImpl(
         layer: ShapeLayer,
         activeSubpathIndex: Int,
         activeVertexIndex: Int,
-        invScale: Float
+        invScale: Float,
+        liveCornerAllMode: Boolean = true,
+        liveCornerSelectedIdx: Int = -1,
+        liveCornerActiveDrag: Boolean = false,
+        liveCornerDragRadiusPx: Float = 0f,
+        liveCornerDragAtMax: Boolean = false,
+        liveCornerDragTipX: Float = 0f,
+        liveCornerDragTipY: Float = 0f
     ) {
     val subpaths = try {
         com.tzerone.tzphotoedit.engine.VectorPathNodeEditor.extractSubpaths(layer)
@@ -592,29 +599,105 @@ internal fun StageOverlayRenderer.drawShapeNodesOverlayImpl(
             if (isSel) {
                 canvas.drawCircle(ax, ay, r, activeHandleFillPaint)
                 canvas.drawCircle(ax, ay, r, activeHandleRingPaint)
-                // Adobe Illustrator-style Live Corner rounding drag widget tucked inside corner bisector
-                val lcWidget = com.tzerone.tzphotoedit.engine.VectorPathNodeEditor.computeLiveCornerWidget(
-                    width = w,
-                    height = h,
-                    subpaths = subpaths,
-                    subpathIdx = spIdx,
-                    nodeIdx = nIdx,
-                    currentFraction = 0f,
-                    minOffsetPx = 28f * invScale
-                )
-                if (lcWidget != null) {
-                    val hPt = mapPt(lcWidget.handleX, lcWidget.handleY)
-                    if (hPt != null) {
-                        val wr = 9.5f * invScale
-                        canvas.drawLine(ax, ay, hPt.first, hPt.second, overlayWirePaint)
-                        canvas.drawCircle(hPt.first, hPt.second, wr, handleFillPaint)
-                        canvas.drawCircle(hPt.first, hPt.second, wr, activeHandleRingPaint)
-                        canvas.drawCircle(hPt.first, hPt.second, wr * 0.36f, activeHandleFillPaint)
-                    }
-                }
+                // Handled by the all-corners Adobe Illustrator Live Corner pass below.
             } else {
                 canvas.drawCircle(ax, ay, r, handleFillPaint)
                 canvas.drawCircle(ax, ay, r, handleWarnPaint)
+            }
+        }
+    }
+    // Adobe Illustrator Direct Selection-style Live Corner widgets on ALL sharp corners
+    val allLcWidgets = try {
+        com.tzerone.tzphotoedit.engine.VectorPathNodeEditor.computeAllLiveCornerWidgets(
+            shape = layer,
+            minOffsetPx = 28f * invScale
+        )
+    } catch (_: Throwable) {
+        emptyList()
+    }
+    if (allLcWidgets.isNotEmpty()) {
+        val wrBase = 9.5f * invScale
+        for (cw in allLcWidgets) {
+            val hPt = mapPt(cw.handleX, cw.handleY) ?: continue
+            val isCornerFocused = (!liveCornerAllMode && liveCornerSelectedIdx == cw.cornerIdx) ||
+                (liveCornerActiveDrag && (liveCornerAllMode || liveCornerSelectedIdx == cw.cornerIdx))
+            val isAtMax = liveCornerActiveDrag && liveCornerDragAtMax &&
+                (liveCornerAllMode || liveCornerSelectedIdx == cw.cornerIdx)
+            val wr = if (isCornerFocused) wrBase * 1.12f else wrBase
+
+            // Subtle blue outer ring when focused or at max limit (matching Illustrator video)
+            if (isAtMax || isCornerFocused) {
+                activeHandleRingPaint.color = if (isAtMax) Color.parseColor("#3B82F6") else Color.parseColor("#2F6BFF")
+                activeHandleRingPaint.strokeWidth = 2.8f * invScale
+                canvas.drawCircle(hPt.first, hPt.second, wr * 1.25f, activeHandleRingPaint)
+            }
+            activeHandleRingPaint.color = Color.parseColor("#2F6BFF")
+            activeHandleRingPaint.strokeWidth = 2.2f * invScale
+            canvas.drawCircle(hPt.first, hPt.second, wr, handleFillPaint)
+            canvas.drawCircle(hPt.first, hPt.second, wr, activeHandleRingPaint)
+            canvas.drawCircle(
+                hPt.first, hPt.second,
+                if (isCornerFocused) wr * 0.44f else wr * 0.34f,
+                activeHandleFillPaint
+            )
+
+            // Draw subtle blue rounded corner arc hint on focused single corner or max limit
+            if ((isCornerFocused || isAtMax) && cw.currentRadiusPx > 1f) {
+                val r = cw.currentRadiusPx
+                val arcPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                    style = android.graphics.Paint.Style.STROKE
+                    strokeWidth = (if (isAtMax) 3.4f else 2.4f) * invScale
+                    color = Color.parseColor("#2F6BFF")
+                }
+                if (layer.customVectorPath == null &&
+                    layer.shapeLabel == com.tzerone.tzphotoedit.model.BoundedShapeLabel.RECT
+                ) {
+                    val hw = w * 0.5f
+                    val hh = h * 0.5f
+                    when (cw.cornerIdx) {
+                        0 -> canvas.drawArc(-hw, -hh, -hw + r * 2f, -hh + r * 2f, 180f, 90f, false, arcPaint)
+                        1 -> canvas.drawArc(hw - r * 2f, -hh, hw, -hh + r * 2f, 270f, 90f, false, arcPaint)
+                        2 -> canvas.drawArc(hw - r * 2f, hh - r * 2f, hw, hh, 0f, 90f, false, arcPaint)
+                        3 -> canvas.drawArc(-hw, hh - r * 2f, -hw + r * 2f, hh, 90f, 90f, false, arcPaint)
+                    }
+                }
+            }
+        }
+
+        // Floating live radius pill tooltip ("R: 36.4 px") while dragging a corner widget
+        if (liveCornerActiveDrag) {
+            val label = String.format(java.util.Locale.US, "R: %.1f px", liveCornerDragRadiusPx)
+            val textPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                textSize = 13.5f * invScale
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+            }
+            val bgPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                style = android.graphics.Paint.Style.FILL
+                color = Color.argb(232, 30, 41, 59)
+            }
+            val borderPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                style = android.graphics.Paint.Style.STROKE
+                strokeWidth = 1.2f * invScale
+                color = Color.argb(180, 148, 163, 184)
+            }
+            val tw = textPaint.measureText(label)
+            val padX = 10f * invScale
+            val padY = 6f * invScale
+            val tipPt = mapPt(liveCornerDragTipX, liveCornerDragTipY)
+            if (tipPt != null) {
+                val tx = tipPt.first + 18f * invScale
+                val ty = tipPt.second - 18f * invScale
+                val rect = android.graphics.RectF(
+                    tx,
+                    ty - textPaint.textSize - padY,
+                    tx + tw + padX * 2f,
+                    ty + padY
+                )
+                val cr = 6f * invScale
+                canvas.drawRoundRect(rect, cr, cr, bgPaint)
+                canvas.drawRoundRect(rect, cr, cr, borderPaint)
+                canvas.drawText(label, rect.left + padX, ty - 1f * invScale, textPaint)
             }
         }
     }

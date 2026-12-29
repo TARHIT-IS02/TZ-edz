@@ -446,6 +446,11 @@ internal fun MultiSelectAndArtboardMath.resolveCanvasTapSelectionImpl(
         }
     }
     val topGroupId = project.topAncestorGroupId(rawGroupId, gMap) ?: return emptySet<String>() to tappedLayerId
+    // Mirror Group holds live-linked pairs: allow selecting and dragging either side individually
+    // so MirrorAndVectorPaintEngine.syncMirrorTransform reflects it live to the partner.
+    if (gMap[topGroupId]?.name == "Mirror Group") {
+        return emptySet<String>() to tappedLayerId
+    }
 
     if (activeEnteredGroupId != null && activeEnteredGroupId in gMap) {
         val enteredDescendants = project.descendantGroupIds(activeEnteredGroupId)

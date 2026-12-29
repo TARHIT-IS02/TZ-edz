@@ -332,8 +332,38 @@ internal class StageOverlayRenderer {
     internal val sbCellFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
     }
+    internal var sbMeshColorCached: Int = 0
+    internal val sbMeshPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+    }
+    internal fun getShapeBuilderMeshPaint(dotColor: Int): Paint {
+        if (sbMeshColorCached != dotColor || sbMeshPaint.shader == null) {
+            sbMeshColorCached = dotColor
+            val tile = 10
+            val bmp = android.graphics.Bitmap.createBitmap(tile, tile, android.graphics.Bitmap.Config.ARGB_8888)
+            val c = android.graphics.Canvas(bmp)
+            val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.FILL
+                color = dotColor
+            }
+            c.drawCircle(2.5f, 2.5f, 1.45f, p)
+            c.drawCircle(7.5f, 7.5f, 1.45f, p)
+            sbMeshPaint.shader = android.graphics.BitmapShader(
+                bmp,
+                android.graphics.Shader.TileMode.REPEAT,
+                android.graphics.Shader.TileMode.REPEAT
+            )
+        }
+        return sbMeshPaint
+    }
     internal val sbCellStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
+    }
+    internal val sbShapeStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.BUTT
+        strokeJoin = Paint.Join.MITER
+        strokeMiter = 4f
     }
     internal val sbTrailPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -426,8 +456,19 @@ internal class StageOverlayRenderer {
         layer: ShapeLayer,
         activeSubpathIndex: Int,
         activeVertexIndex: Int,
-        invScale: Float
-    ) = drawShapeNodesOverlayImpl(canvas, layer, activeSubpathIndex, activeVertexIndex, invScale)
+        invScale: Float,
+        liveCornerAllMode: Boolean = true,
+        liveCornerSelectedIdx: Int = -1,
+        liveCornerActiveDrag: Boolean = false,
+        liveCornerDragRadiusPx: Float = 0f,
+        liveCornerDragAtMax: Boolean = false,
+        liveCornerDragTipX: Float = 0f,
+        liveCornerDragTipY: Float = 0f
+    ) = drawShapeNodesOverlayImpl(
+        canvas, layer, activeSubpathIndex, activeVertexIndex, invScale,
+        liveCornerAllMode, liveCornerSelectedIdx, liveCornerActiveDrag,
+        liveCornerDragRadiusPx, liveCornerDragAtMax, liveCornerDragTipX, liveCornerDragTipY
+    )
     fun drawShapeMaskOverlay(
         canvas: Canvas,
         layer: CanvasLayer,

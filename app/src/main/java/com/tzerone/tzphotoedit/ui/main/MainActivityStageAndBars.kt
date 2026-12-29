@@ -170,10 +170,37 @@ internal fun MainActivity.setupCanvasStageImpl() {
         syncHistoryButtons()
     }
     binding.canvasStage.onLayerTransform = { updatedLayer ->
-        project = project.copy(
+        var nextProj = project.copy(
             layers = project.layers.map { if (it.id == updatedLayer.id) updatedLayer else it }
         )
+        if (updatedLayer is ShapeLayer && binding.canvasStage.mirrorEnabled) {
+            val ab = nextProj.activeArtboard()
+            val axisX = if (binding.canvasStage.mirrorAxisInitialized) {
+                binding.canvasStage.mirrorAxisX
+            } else {
+                ab.x + ab.width * 0.5f
+            }
+            nextProj = com.tzerone.tzphotoedit.engine.MirrorAndVectorPaintEngine.syncMirrorTransform(
+                project = nextProj,
+                updatedLayer = updatedLayer,
+                mirrorAxisX = axisX
+            )
+        }
+        project = nextProj
         binding.canvasStage.project = project
+    }
+    binding.canvasStage.onMirrorAxisChanged = { oldAx, newAx ->
+        if (binding.canvasStage.mirrorEnabled) {
+            val synced = com.tzerone.tzphotoedit.engine.MirrorAndVectorPaintEngine.syncMirrorAxisChange(
+                project = project,
+                oldAxisX = oldAx,
+                newAxisX = newAx
+            )
+            if (synced !== project) {
+                project = synced
+                binding.canvasStage.project = project
+            }
+        }
     }
     binding.canvasStage.onTransformEnd = {
         saveAutoSave()

@@ -2,6 +2,7 @@ package com.tzerone.tzphotoedit.view.stage
 
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.DashPathEffect
 import android.graphics.PointF
 import android.graphics.RectF
@@ -411,8 +412,11 @@ internal fun StageOverlayRenderer.drawShapeBuilderOverlayImpl(
             canvas.drawPath(cell.path, sbCellFillPaint)
         }
         if (isHi) {
-            sbCellFillPaint.color = Color.argb(115, Color.red(accent), Color.green(accent), Color.blue(accent))
+            // Adobe Illustrator Shape Builder checkerboard/dotted mesh highlight
+            sbCellFillPaint.color = Color.argb(56, Color.red(accent), Color.green(accent), Color.blue(accent))
             canvas.drawPath(cell.path, sbCellFillPaint)
+            val meshDotColor = Color.argb(190, Color.red(accent), Color.green(accent), Color.blue(accent))
+            canvas.drawPath(cell.path, getShapeBuilderMeshPaint(meshDotColor))
             sbCellStrokePaint.color = accent
             sbCellStrokePaint.strokeWidth = 2.8f * invScale
             sbCellStrokePaint.pathEffect = null
@@ -432,10 +436,21 @@ internal fun StageOverlayRenderer.drawShapeBuilderOverlayImpl(
         val strokeCol = cell.overrideStrokeColor ?: effStroke?.color
         val strokeW = cell.overrideStrokeWidth ?: effStroke?.width ?: AppDefaults.DEFAULT_STROKE_WIDTH_PX
         if (showStroke && strokeCol != null && strokeW > 0f) {
-            sbTrailPaint.color = strokeCol
-            sbTrailPaint.strokeWidth = strokeW.coerceAtLeast(1f)
-            sbTrailPaint.pathEffect = null
-            canvas.drawPath(cell.path, sbTrailPaint)
+            sbShapeStrokePaint.color = strokeCol
+            sbShapeStrokePaint.strokeWidth = strokeW.coerceAtLeast(1f)
+            sbShapeStrokePaint.strokeCap = when (effStroke?.resolvedCapStyle() ?: 0) {
+                1 -> Paint.Cap.ROUND
+                2 -> Paint.Cap.SQUARE
+                else -> Paint.Cap.BUTT
+            }
+            sbShapeStrokePaint.strokeJoin = when (effStroke?.joinStyle ?: 2) {
+                0 -> Paint.Join.ROUND
+                1 -> Paint.Join.BEVEL
+                else -> Paint.Join.MITER
+            }
+            sbShapeStrokePaint.strokeMiter = (effStroke?.miterLimit ?: 4f).coerceIn(1f, 100f)
+            sbShapeStrokePaint.pathEffect = null
+            canvas.drawPath(cell.path, sbShapeStrokePaint)
         }
         selShadowPaint.strokeWidth = 2.2f * invScale
         canvas.drawPath(cell.path, selShadowPaint)
@@ -451,21 +466,48 @@ internal fun StageOverlayRenderer.drawShapeBuilderOverlayImpl(
         for (i in 1 until seg.points.size) {
             tempPath.lineTo(seg.points[i].x.toFloat(), seg.points[i].y.toFloat())
         }
+        val segStrokeCfg = when (val tl = seg.templateLayer) {
+            is ShapeLayer -> tl.stroke
+            is BezierLayer -> tl.stroke
+            is ArrowLayer -> tl.stroke
+            is TextLayer -> tl.stroke
+            else -> null
+        }
+        sbShapeStrokePaint.strokeCap = when (segStrokeCfg?.resolvedCapStyle() ?: 0) {
+            1 -> Paint.Cap.ROUND
+            2 -> Paint.Cap.SQUARE
+            else -> Paint.Cap.BUTT
+        }
+        sbShapeStrokePaint.strokeJoin = when (segStrokeCfg?.joinStyle ?: 2) {
+            0 -> Paint.Join.ROUND
+            1 -> Paint.Join.BEVEL
+            else -> Paint.Join.MITER
+        }
+        sbShapeStrokePaint.strokeMiter = (segStrokeCfg?.miterLimit ?: 4f).coerceIn(1f, 100f)
+        sbShapeStrokePaint.pathEffect = null
+        val isNoColorGuide = (Color.alpha(seg.color) == 0 || seg.strokeWidth <= 0.05f)
         if (isHi) {
-            sbTrailPaint.color = Color.argb(140, 239, 68, 68)
-            sbTrailPaint.strokeWidth = (seg.strokeWidth.coerceAtLeast(2f) + 8f * invScale)
-            sbTrailPaint.pathEffect = null
-            canvas.drawPath(tempPath, sbTrailPaint)
-            sbTrailPaint.color = Color.parseColor("#EF4444")
-            sbTrailPaint.strokeWidth = seg.strokeWidth.coerceAtLeast(2.5f)
-            canvas.drawPath(tempPath, sbTrailPaint)
+            sbShapeStrokePaint.color = Color.argb(150, 239, 68, 68)
+            sbShapeStrokePaint.strokeWidth = (seg.strokeWidth.coerceAtLeast(2f) + 9f * invScale)
+            canvas.drawPath(tempPath, sbShapeStrokePaint)
+            sbShapeStrokePaint.color = Color.parseColor("#EF4444")
+            sbShapeStrokePaint.strokeWidth = seg.strokeWidth.coerceAtLeast(2.5f)
+            canvas.drawPath(tempPath, sbShapeStrokePaint)
+        } else if (isNoColorGuide) {
+            // Keep no-color slicing lines clearly visible as Adobe Illustrator blue hairline guides
+            // so users can see, cut/delete dangling ends, or merge cells across them effortlessly.
+            sbShapeStrokePaint.color = Color.parseColor("#2F6BFF")
+            sbShapeStrokePaint.strokeWidth = 1.6f * invScale
+            canvas.drawPath(tempPath, sbShapeStrokePaint)
+            val endR = 3.2f * invScale
+            canvas.drawCircle(seg.points.first().x.toFloat(), seg.points.first().y.toFloat(), endR, activeHandleFillPaint)
+            canvas.drawCircle(seg.points.last().x.toFloat(), seg.points.last().y.toFloat(), endR, activeHandleFillPaint)
         } else {
             selShadowPaint.strokeWidth = seg.strokeWidth.coerceAtLeast(1.5f) + 1.8f * invScale
             canvas.drawPath(tempPath, selShadowPaint)
-            sbTrailPaint.color = seg.color
-            sbTrailPaint.strokeWidth = seg.strokeWidth.coerceAtLeast(1.5f)
-            sbTrailPaint.pathEffect = null
-            canvas.drawPath(tempPath, sbTrailPaint)
+            sbShapeStrokePaint.color = seg.color
+            sbShapeStrokePaint.strokeWidth = seg.strokeWidth.coerceAtLeast(1.5f)
+            canvas.drawPath(tempPath, sbShapeStrokePaint)
         }
     }
 

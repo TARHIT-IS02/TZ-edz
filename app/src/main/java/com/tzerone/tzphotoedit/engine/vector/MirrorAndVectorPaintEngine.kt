@@ -13,6 +13,7 @@ import com.tzerone.tzphotoedit.model.LayerContainerKind
 import com.tzerone.tzphotoedit.model.LayerGroup
 import com.tzerone.tzphotoedit.model.MediaImportHelper
 import com.tzerone.tzphotoedit.model.ProjectState
+import com.tzerone.tzphotoedit.model.SerializedVectorPath
 import com.tzerone.tzphotoedit.model.ShapeLayer
 
 /**
@@ -26,6 +27,8 @@ object MirrorAndVectorPaintEngine {
 
     private const val MAX_BRUSH_STAMPS = 160
     private const val MAX_STROKE_POINTS = 220
+    const val MIRROR_GROUP_NAME = "Mirror Group"
+    const val MIRROR_ID_SUFFIX = "__mir"
 
     // Cached live preview paths reused across onDraw frames (prevents rebuild during zoom/pan)
     private var cachedLiveKey: Long = 0L
@@ -68,10 +71,157 @@ object MirrorAndVectorPaintEngine {
      * Returns a cached vector preview Path for the active stroke.
      * Reuses the cached Path on zoom/pan/redraw when inputs haven't changed.
      */
+    /**
+     * Pure-Kotlin (JVM-testable) Adobe Illustrator Fidelity / Smoothing pipeline.
+     *
+     * At 0% ("Accurate"), returns the raw coordinates unchanged.
+     * Above 0% ("Smooth"), applies:
+     * 1) Distance pre-filtering scaled to the smoothing level to strip micro-tremor jitter.
+     * 2) Ramer-Douglas-Peucker (RDP) curve simplification to remove hand wobble.
+     * 3) Chaikin corner-cutting subdivision passes while keeping start/end pinned.
+     */
+    fun smoothStrokeCoords(
+        xs: FloatArray,
+        ys: FloatArray,
+        smoothingPercent: Int
+    ): Pair<FloatArray, FloatArray> {
+        val n = minOf(xs.size, ys.size)
+        val s = smoothingPercent.coerceIn(0, 100)
+        if (s == 0 || n <= 2) {
+            return xs.copyOf(n) to ys.copyOf(n)
+        }
+        val t = s / 100f
+
+        // Step 1: Distance pre-filter (drops tiny sub-pixel jitter)
+        val minDist = 1.5f + t * 6.5f
+        val minSq = minDist * minDist
+        val fx = ArrayList<Float>(n)
+        val fy = ArrayList<Float>(n)
+        fx.add(xs[0])
+        fy.add(ys[0])
+        for (i in 1 until n - 1) {
+            val dx = xs[i] - fx.last()
+            val dy = ys[i] - fy.last()
+            if (dx * dx + dy * dy >= minSq) {
+                fx.add(xs[i])
+                fy.add(ys[i])
+            }
+        }
+        fx.add(xs[n - 1])
+        fy.add(ys[n - 1])
+
+        // Step 2: Ramer-Douglas-Peucker (RDP) simplification
+        val epsilon = 0.4f + t * t * 12.1f
+        val kept = rdpSimplifyIndices(fx, fy, epsilon)
+        var curX = FloatArray(kept.size) { fx[kept[it]] }
+        var curY = FloatArray(kept.size) { fy[kept[it]] }
+
+        // Step 3: Chaikin corner-cutting subdivision passes with pinned endpoints
+        if (curX.size >= 3) {
+            val passes = when {
+                s <= 25 -> 1
+                s <= 50 -> 2
+                s <= 75 -> 3
+                else -> 4
+            }
+            val maxSubdivPoints = 320
+            repeat(passes) {
+                if (curX.size * 2 > maxSubdivPoints) return@repeat
+                val m = curX.size
+                val nextX = FloatArray((m - 1) * 2 + 2)
+                val nextY = FloatArray((m - 1) * 2 + 2)
+                var w = 0
+                nextX[w] = curX[0]
+                nextY[w] = curY[0]
+                w++
+                for (i in 0 until m - 1) {
+                    val x0 = curX[i]
+                    val y0 = curY[i]
+                    val x1 = curX[i + 1]
+                    val y1 = curY[i + 1]
+                    nextX[w] = 0.75f * x0 + 0.25f * x1
+                    nextY[w] = 0.75f * y0 + 0.25f * y1
+                    w++
+                    nextX[w] = 0.25f * x0 + 0.75f * x1
+                    nextY[w] = 0.25f * y0 + 0.75f * y1
+                    w++
+                }
+                nextX[w] = curX[m - 1]
+                nextY[w] = curY[m - 1]
+                curX = nextX
+                curY = nextY
+            }
+        }
+        return curX to curY
+    }
+
+    private fun rdpSimplifyIndices(xs: List<Float>, ys: List<Float>, epsilon: Float): IntArray {
+        val count = xs.size
+        if (count <= 2) return IntArray(count) { it }
+        val keep = BooleanArray(count)
+        keep[0] = true
+        keep[count - 1] = true
+        val stack = ArrayDeque<Pair<Int, Int>>()
+        stack.addLast(0 to (count - 1))
+        val epsSq = epsilon * epsilon
+        while (stack.isNotEmpty()) {
+            val (start, end) = stack.removeLast()
+            if (end - start <= 1) continue
+            val ax = xs[start]
+            val ay = ys[start]
+            val bx = xs[end]
+            val by = ys[end]
+            val dx = bx - ax
+            val dy = by - ay
+            val lenSq = dx * dx + dy * dy
+            var maxDistSq = -1f
+            var splitIdx = -1
+            for (i in start + 1 until end) {
+                val px = xs[i]
+                val py = ys[i]
+                val distSq = if (lenSq <= 1e-6f) {
+                    (px - ax) * (px - ax) + (py - ay) * (py - ay)
+                } else {
+                    val proj = (((px - ax) * dx + (py - ay) * dy) / lenSq).coerceIn(0f, 1f)
+                    val cx = ax + proj * dx
+                    val cy = ay + proj * dy
+                    (px - cx) * (px - cx) + (py - cy) * (py - cy)
+                }
+                if (distSq > maxDistSq) {
+                    maxDistSq = distSq
+                    splitIdx = i
+                }
+            }
+            if (maxDistSq > epsSq && splitIdx != -1) {
+                keep[splitIdx] = true
+                stack.addLast(start to splitIdx)
+                stack.addLast(splitIdx to end)
+            }
+        }
+        val out = ArrayList<Int>(count)
+        for (i in 0 until count) {
+            if (keep[i]) out.add(i)
+        }
+        return out.toIntArray()
+    }
+
+    /**
+     * Smooths a freehand [PointF] stroke using the Fidelity / Smoothing pipeline.
+     */
+    fun smoothStrokePoints(points: List<PointF>, smoothingPercent: Int): List<PointF> {
+        val s = smoothingPercent.coerceIn(0, 100)
+        if (s == 0 || points.size <= 2) return points
+        val xs = FloatArray(points.size) { points[it].x }
+        val ys = FloatArray(points.size) { points[it].y }
+        val (sx, sy) = smoothStrokeCoords(xs, ys, s)
+        return List(sx.size) { PointF(sx[it], sy[it]) }
+    }
+
     fun getCachedLivePreviewPath(
         points: List<PointF>,
         widthPx: Float,
-        presetId: String
+        presetId: String,
+        smoothing: Int = 0
     ): Path {
         if (points.isEmpty()) return Path()
         val last = points.last()
@@ -83,12 +233,14 @@ object MirrorAndVectorPaintEngine {
         key = key * 31L + first.y.toBits().toLong()
         key = key * 31L + widthPx.toBits().toLong()
         key = key * 31L + presetId.hashCode().toLong()
+        key = key * 31L + smoothing.toLong()
         val existing = cachedLivePath
         if (existing != null && key == cachedLiveKey) {
             return existing
         }
         val simplified = simplifyStrokePoints(points, minDist = 2.0f, maxPoints = MAX_STROKE_POINTS)
-        val built = buildVectorStrokePath(simplified, widthPx, presetId)
+        val smoothed = if (smoothing > 0) smoothStrokePoints(simplified, smoothing) else simplified
+        val built = buildVectorStrokePath(smoothed, widthPx, presetId)
         cachedLiveKey = key
         cachedLivePath = built
         cachedMirrorAxis = Float.NaN
@@ -111,12 +263,69 @@ object MirrorAndVectorPaintEngine {
     }
 
     /**
-     * Finds the mirror partner of a ShapeLayer inside a Mirror Group (shapes only).
+     * Returns the deterministic mirror partner ID for [layerId].
+     */
+    fun mirrorPartnerIdFor(layerId: String): String {
+        return when {
+            layerId.endsWith(MIRROR_ID_SUFFIX) -> layerId.removeSuffix(MIRROR_ID_SUFFIX)
+            layerId.startsWith("shp_mp_") && layerId.endsWith("_a") -> layerId.removeSuffix("_a") + "_b"
+            layerId.startsWith("shp_mp_") && layerId.endsWith("_b") -> layerId.removeSuffix("_b") + "_a"
+            else -> "$layerId$MIRROR_ID_SUFFIX"
+        }
+    }
+
+    /**
+     * Horizontally mirrors a centered, normalized [SerializedVectorPath] across x = 0.
+     * Pure Kotlin math so custom/Shaper/boolean shapes flip symmetrically on every drag frame.
+     */
+    fun mirrorSerializedVectorPathHorizontally(cvp: SerializedVectorPath): SerializedVectorPath {
+        if (cvp.commands.isBlank()) return cvp
+        val tokens = MultiSelectAndArtboardMath.parsePathCommands(cvp.commands)
+        if (tokens.isEmpty()) return cvp
+        val mirrored = tokens.map { tok ->
+            when (tok) {
+                is MultiSelectAndArtboardMath.PathToken.MoveTo ->
+                    MultiSelectAndArtboardMath.PathToken.MoveTo(-tok.x, tok.y)
+                is MultiSelectAndArtboardMath.PathToken.LineTo ->
+                    MultiSelectAndArtboardMath.PathToken.LineTo(-tok.x, tok.y)
+                is MultiSelectAndArtboardMath.PathToken.QuadTo ->
+                    MultiSelectAndArtboardMath.PathToken.QuadTo(-tok.cx, tok.cy, -tok.x, tok.y)
+                is MultiSelectAndArtboardMath.PathToken.CubicTo ->
+                    MultiSelectAndArtboardMath.PathToken.CubicTo(-tok.c1x, tok.c1y, -tok.c2x, tok.c2y, -tok.x, tok.y)
+                MultiSelectAndArtboardMath.PathToken.Close ->
+                    MultiSelectAndArtboardMath.PathToken.Close
+            }
+        }
+        return SerializedVectorPath(
+            fillEvenOdd = cvp.fillEvenOdd,
+            commands = MultiSelectAndArtboardMath.formatPathCommands(mirrored)
+        )
+    }
+
+    private fun mirrorCornerRadiiHorizontally(radii: List<Float>?): List<Float>? {
+        if (radii == null || radii.size != 4) return radii
+        return listOf(radii[1], radii[0], radii[3], radii[2])
+    }
+
+    private fun mirrorCornerEnabledHorizontally(enabled: List<Boolean>): List<Boolean> {
+        if (enabled.size != 4) return enabled
+        return listOf(enabled[1], enabled[0], enabled[3], enabled[2])
+    }
+
+    /**
+     * Finds the mirror partner of a ShapeLayer.
+     * Matches deterministic `__mir` / Vector Paint `_a`/`_b` ID pairs first, then falls back
+     * to matching base names inside a Mirror Group for legacy projects.
      */
     fun findMirrorPartner(project: ProjectState, layerId: String): ShapeLayer? {
         val target = project.layers.firstOrNull { it.id == layerId } as? ShapeLayer ?: return null
+        val partnerId = mirrorPartnerIdFor(layerId)
+        if (partnerId != layerId) {
+            val byId = project.layers.firstOrNull { it.id == partnerId } as? ShapeLayer
+            if (byId != null) return byId
+        }
         val gid = target.groupId ?: return null
-        val group = project.layerGroups.firstOrNull { it.id == gid && it.name == "Mirror Group" } ?: return null
+        val group = project.layerGroups.firstOrNull { it.id == gid && it.name == MIRROR_GROUP_NAME } ?: return null
         val baseName = target.name.removeSuffix(" (Mirror)").removeSuffix(" (R)").trim()
         return project.layers.firstOrNull { cand ->
             cand is ShapeLayer &&
@@ -124,6 +333,52 @@ object MirrorAndVectorPaintEngine {
                 cand.groupId == group.id &&
                 cand.name.removeSuffix(" (Mirror)").removeSuffix(" (R)").trim() == baseName
         } as? ShapeLayer
+    }
+
+    /**
+     * Live-syncs a mirrored partner ShapeLayer whenever either side of a mirror pair is
+     * moved, resized, rotated, scaled, or edited across the vertical axis `x = mirrorAxisX`.
+     * Works bidirectionally (moving main updates mirror, moving mirror updates main).
+     */
+    fun syncMirrorTransform(
+        project: ProjectState,
+        updatedLayer: CanvasLayer,
+        mirrorAxisX: Float
+    ): ProjectState {
+        val shape = updatedLayer as? ShapeLayer ?: return project
+        val partner = findMirrorPartner(project, shape.id) ?: return project
+        if (partner.locked) return project
+        val mirroredX = 2f * mirrorAxisX - shape.x
+        val mirroredRot = -shape.rotation
+        val mirroredRotY = -shape.rotY
+        val mirroredCvp = shape.customVectorPath?.let { mirrorSerializedVectorPathHorizontally(it) }
+        val updatedPartner = partner.copy(
+            x = mirroredX,
+            y = shape.y,
+            width = shape.width,
+            height = shape.height,
+            rotation = mirroredRot,
+            rotX = shape.rotX,
+            rotY = mirroredRotY,
+            opacity = shape.opacity,
+            hidden = shape.hidden,
+            shapeLabel = shape.shapeLabel,
+            cornerRadius = shape.cornerRadius,
+            cornerRadii = mirrorCornerRadiiHorizontally(shape.cornerRadii),
+            cornerEnabled = mirrorCornerEnabledHorizontally(shape.cornerEnabled),
+            cornerLocked = shape.cornerLocked,
+            fillType = shape.fillType,
+            colorEnabled = shape.colorEnabled,
+            color = shape.color,
+            fillOpacity = shape.fillOpacity,
+            gradient = shape.gradient,
+            stroke = shape.stroke,
+            customVectorPath = mirroredCvp
+        )
+        if (updatedPartner == partner) return project
+        return project.copy(
+            layers = project.layers.map { if (it.id == partner.id) updatedPartner else it }
+        )
     }
 
     /**
@@ -138,15 +393,17 @@ object MirrorAndVectorPaintEngine {
         val dx = 2f * (newAxisX - oldAxisX)
         if (kotlin.math.abs(dx) < 0.05f) return project
         val mirrorGroupIds = project.layerGroups
-            .filter { it.kind == LayerContainerKind.GROUP && it.name == "Mirror Group" }
+            .filter { it.kind == LayerContainerKind.GROUP && it.name == MIRROR_GROUP_NAME }
             .mapTo(HashSet()) { it.id }
-        if (mirrorGroupIds.isEmpty()) return project
         var changed = false
         val updated = project.layers.map { layer ->
-            if (layer is ShapeLayer &&
-                layer.groupId in mirrorGroupIds &&
-                (layer.name.endsWith("(Mirror)") || layer.name.endsWith("(R)"))
-            ) {
+            val isMirrorCopy = layer is ShapeLayer && (
+                layer.id.endsWith(MIRROR_ID_SUFFIX) ||
+                    (layer.id.startsWith("shp_mp_") && layer.id.endsWith("_b")) ||
+                    (layer.groupId in mirrorGroupIds &&
+                        (layer.name.endsWith("(Mirror)") || layer.name.endsWith("(R)")))
+                )
+            if (isMirrorCopy && layer is ShapeLayer && !layer.locked) {
                 changed = true
                 layer.copy(x = layer.x + dx)
             } else {
@@ -242,6 +499,14 @@ object MirrorAndVectorPaintEngine {
         }
         val stamp = System.currentTimeMillis()
         val seq = MediaImportHelper.nextSequenceId()
+        val preferredMirrorId = "${shape.id}$MIRROR_ID_SUFFIX"
+        val mirrorId = if (!shape.id.endsWith(MIRROR_ID_SUFFIX) &&
+            projWithGroup.layers.none { it.id == preferredMirrorId }
+        ) {
+            preferredMirrorId
+        } else {
+            "shp_mir_${stamp}_$seq"
+        }
         if (mergeCenter) {
             val origWorld = VectorBooleanEngine.extractWorldVectorPath(context, shape)
             if (!origWorld.isEmpty) {
@@ -274,7 +539,7 @@ object MirrorAndVectorPaintEngine {
                 VectorBooleanEngine.serializeWorldPathToShapeLayer(
                     worldPath = mirrorWorld,
                     templateLayer = shape.copy(groupId = groupId),
-                    id = "shp_mir_${stamp}_$seq",
+                    id = mirrorId,
                     name = "${shape.name} (Mirror)"
                 )?.copy(groupId = groupId)
             } else null
@@ -282,7 +547,7 @@ object MirrorAndVectorPaintEngine {
         val copyLayer = mirroredCustom ?: createMirroredCopy(
             layer = shape,
             axisX = axisX,
-            id = "shp_mir_${stamp}_$seq",
+            id = mirrorId,
             name = "${shape.name} (Mirror)",
             groupId = groupId
         )
@@ -656,10 +921,13 @@ object MirrorAndVectorPaintEngine {
         hardness: Int = 100,
         flow: Int = 100,
         presetId: String = "hard",
-        preferredGroupId: String? = null
+        preferredGroupId: String? = null,
+        smoothing: Int = 0
     ): Pair<ProjectState, String?>? {
         if (points.isEmpty()) return null
-        val worldStroke = buildVectorStrokePath(points, brushWidth, presetId)
+        val basePoints = simplifyStrokePoints(points, minDist = 2.0f, maxPoints = MAX_STROKE_POINTS)
+        val processedPoints = if (smoothing > 0) smoothStrokePoints(basePoints, smoothing) else basePoints
+        val worldStroke = buildVectorStrokePath(processedPoints, brushWidth, presetId)
         if (worldStroke.isEmpty) return null
 
         val effectiveOpacity = opacity.coerceIn(1, 100)

@@ -153,11 +153,13 @@ internal fun MainActivity.openShapeCreatorImpl() {
             shape = shapeLayer,
             axisX = axisX,
             mergeCenter = false,
-            preferredGroupId = null,
-            autoGroup = false
+            preferredGroupId = binding.canvasStage.mirrorGroupId,
+            autoGroup = true
         )
         if (mirrored != null) {
             nextOpenProj = mirrored.first
+            binding.canvasStage.mirrorGroupId = nextOpenProj.layers.firstOrNull { it.id == mirrored.second }?.groupId
+                ?: binding.canvasStage.mirrorGroupId
         }
     }
     applyProjectLive(nextOpenProj)
@@ -201,7 +203,8 @@ internal fun MainActivity.addLayerImpl(layer: CanvasLayer) {
             shape = layer,
             axisX = axisX,
             mergeCenter = false,
-            preferredGroupId = binding.canvasStage.mirrorGroupId
+            preferredGroupId = binding.canvasStage.mirrorGroupId,
+            autoGroup = true
         )
         if (mirrored != null) {
             project = mirrored.first

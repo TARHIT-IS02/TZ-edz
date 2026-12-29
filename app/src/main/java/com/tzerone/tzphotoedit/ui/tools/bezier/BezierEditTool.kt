@@ -215,6 +215,9 @@ internal fun ToolPanelHost.buildShapeEditPointsToolUi(body: LinearLayout, sel: C
             }
             canvasStage.activeVertexIndex = -1
             canvasStage.activeShapeSubpathIdx = 0
+            canvasStage.liveCornerAllMode = true
+            canvasStage.liveCornerSelectedIdx = -1
+            canvasStage.liveCornerActiveDrag = false
             canvasStage.invalidate()
             refreshActiveTool()
         }
@@ -232,11 +235,31 @@ internal fun ToolPanelHost.buildShapeEditPointsToolUi(body: LinearLayout, sel: C
         var cornerRoundBaseNodeIdx: Int = -1
         var cornerRoundSliderVal = 0
         var cornerSliderRef: com.tzerone.tzphotoedit.ui.tools.SliderControl? = null
+        val initRadii = com.tzerone.tzphotoedit.engine.ShapeCornerRadiusEngine.resolveEffectiveRadii(shape)
+        val initMaxR = (minOf(shape.width, shape.height) * 0.5f).coerceAtLeast(1f)
+        val initRefR = if (!canvasStage.liveCornerAllMode && canvasStage.liveCornerSelectedIdx in 0..3) {
+            initRadii[canvasStage.liveCornerSelectedIdx]
+        } else {
+            initRadii[0]
+        }
+        cornerRoundSliderVal = ((initRefR / initMaxR) * 100f).toInt().coerceIn(0, 100)
         canvasStage.onLiveCornerRadiusChanged = { pct ->
             left.post {
                 if (left.isAttachedToWindow) {
                     cornerRoundSliderVal = pct
                     cornerSliderRef?.setValue(pct)
+                }
+            }
+        }
+        canvasStage.onLiveCornerModeChanged = { _, _, radiusPx ->
+            left.post {
+                if (left.isAttachedToWindow) {
+                    val curL = getSelectedLayer() as? ShapeLayer ?: shape
+                    val maxR = (minOf(curL.width, curL.height) * 0.5f).coerceAtLeast(1f)
+                    val pct = ((radiusPx / maxR) * 100f).toInt().coerceIn(0, 100)
+                    cornerRoundSliderVal = pct
+                    cornerSliderRef?.setValue(pct)
+                    rebuildShapeNodePills()
                 }
             }
         }
@@ -275,6 +298,35 @@ internal fun ToolPanelHost.buildShapeEditPointsToolUi(body: LinearLayout, sel: C
                         heightDp = 68
                     ) {
                         canvasStage.bezierActionMode = 1
+                        canvasStage.invalidate()
+                        rebuildShapeNodePills()
+                    }
+                )
+                modeRow.addView(
+                    createProBoxyCard(
+                        iconRes = R.drawable.ic_radius,
+                        label = if (canvasStage.liveCornerAllMode) "All Corners" else "1 Corner",
+                        active = canvasStage.liveCornerAllMode,
+                        widthDp = 84,
+                        heightDp = 68
+                    ) {
+                        if (canvasStage.liveCornerAllMode) {
+                            canvasStage.liveCornerAllMode = false
+                            if (canvasStage.liveCornerSelectedIdx !in 0..3) {
+                                canvasStage.liveCornerSelectedIdx = 0
+                            }
+                        } else {
+                            canvasStage.liveCornerAllMode = true
+                            canvasStage.liveCornerSelectedIdx = -1
+                        }
+                        val radii = com.tzerone.tzphotoedit.engine.ShapeCornerRadiusEngine.resolveEffectiveRadii(cur)
+                        val maxR = (minOf(cur.width, cur.height) * 0.5f).coerceAtLeast(1f)
+                        val r = if (!canvasStage.liveCornerAllMode && canvasStage.liveCornerSelectedIdx in 0..3) {
+                            radii[canvasStage.liveCornerSelectedIdx]
+                        } else radii[0]
+                        val pct = ((r / maxR) * 100f).toInt().coerceIn(0, 100)
+                        cornerRoundSliderVal = pct
+                        cornerSliderRef?.setValue(pct)
                         canvasStage.invalidate()
                         rebuildShapeNodePills()
                     }
@@ -328,8 +380,8 @@ internal fun ToolPanelHost.buildShapeEditPointsToolUi(body: LinearLayout, sel: C
                     ) {
                         if (activeSp != null && nodeIdx in activeSp.nodes.indices) {
                             try {
-                                val nextSps = com.tzerone.tzphotoedit.engine.VectorPathNodeEditor.toggleSmoothCorner(
-                                    subpaths, spIdx, nodeIdx
+                                val nextSps = com.tzerone.tzphotoedit.engine.VectorPathNodeEditor.toggleCurvatureNodeSmooth(
+                                    subpaths, spIdx, nodeIdx, cur.width, cur.height
                                 )
                                 val updated = com.tzerone.tzphotoedit.engine.VectorPathNodeEditor.applySubpathsAndRecomputeBounds(
                                     cur, nextSps
@@ -427,7 +479,7 @@ internal fun ToolPanelHost.buildShapeEditPointsToolUi(body: LinearLayout, sel: C
 
         val cornerSliderCtrl = addTzPhotoEditSlider(
             left,
-            "corner radius (point)",
+            "corner radius",
             0,
             100,
             cornerRoundSliderVal,
@@ -435,37 +487,22 @@ internal fun ToolPanelHost.buildShapeEditPointsToolUi(body: LinearLayout, sel: C
         ) { v ->
             cornerRoundSliderVal = v
             val cur = getSelectedLayer() as? ShapeLayer ?: return@addTzPhotoEditSlider
-            val selSpIdx = canvasStage.activeShapeSubpathIdx
-            val selNodeIdx = canvasStage.activeVertexIndex
-            if (selNodeIdx < 0) return@addTzPhotoEditSlider
-            try {
-                if (cornerRoundBaseSps == null || cornerRoundBaseSpIdx != selSpIdx || cornerRoundBaseNodeIdx != selNodeIdx) {
-                    val extracted = com.tzerone.tzphotoedit.engine.VectorPathNodeEditor.extractSubpaths(cur)
-                    if (selSpIdx !in extracted.indices || selNodeIdx !in extracted[selSpIdx].nodes.indices) return@addTzPhotoEditSlider
-                    cornerRoundBaseSps = extracted
-                    cornerRoundBaseSpIdx = selSpIdx
-                    cornerRoundBaseNodeIdx = selNodeIdx
-                }
-                val baseSps = cornerRoundBaseSps ?: return@addTzPhotoEditSlider
-                val nextSps = if (v <= 0) {
-                    baseSps
-                } else {
-                    com.tzerone.tzphotoedit.engine.VectorPathNodeEditor.roundNodeCorner(
-                        baseSps,
-                        cornerRoundBaseSpIdx,
-                        cornerRoundBaseNodeIdx,
-                        v / 100f
-                    ).first
-                }
-                val fillEo = cur.customVectorPath?.fillEvenOdd ?: false
-                val cvp = com.tzerone.tzphotoedit.engine.VectorPathNodeEditor.subpathsToSerializedPath(nextSps, fillEo)
-                updateSelectedLayerLive(
-                    cur.copy(
-                        shapeLabel = com.tzerone.tzphotoedit.model.BoundedShapeLabel.CUSTOM_PATH,
-                        customVectorPath = cvp
-                    )
+            val maxR = (minOf(cur.width, cur.height) * 0.5f).coerceAtLeast(1f)
+            val newR = ((v / 100f) * maxR).coerceIn(0f, maxR)
+            val roundSingle = !canvasStage.liveCornerAllMode && canvasStage.liveCornerSelectedIdx in 0..3
+            val effRadii = com.tzerone.tzphotoedit.engine.ShapeCornerRadiusEngine.resolveEffectiveRadii(cur)
+            val nextRadii = if (roundSingle) {
+                effRadii.copyOf().also { it[canvasStage.liveCornerSelectedIdx] = newR }
+            } else {
+                floatArrayOf(newR, newR, newR, newR)
+            }
+            updateSelectedLayerLive(
+                cur.copy(
+                    cornerRadii = nextRadii.toList(),
+                    cornerRadius = if (roundSingle) cur.cornerRadius else v,
+                    cornerLocked = !roundSingle
                 )
-            } catch (_: Throwable) {}
+            )
             canvasStage.invalidate()
         }
         cornerSliderRef = cornerSliderCtrl

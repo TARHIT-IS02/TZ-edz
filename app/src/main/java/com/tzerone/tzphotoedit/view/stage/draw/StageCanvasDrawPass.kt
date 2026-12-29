@@ -349,7 +349,7 @@ internal fun CanvasStageView.onDrawImpl(canvas: Canvas) {
             invScale = uiInvScale
         )
     }
-    if (mirrorEnabled || toolMode == StageToolMode.MIRROR) {
+    if (mirrorEnabled) {
         val ax = if (mirrorAxisInitialized) mirrorAxisX else activeAb.x + activeAb.width * 0.5f
         val abTop = activeAb.y - 120f * uiInvScale
         val abBot = activeAb.y + activeAb.height + 120f * uiInvScale
@@ -379,7 +379,8 @@ internal fun CanvasStageView.onDrawImpl(canvas: Canvas) {
         val strokePath = com.tzerone.tzphotoedit.engine.MirrorAndVectorPaintEngine.getCachedLivePreviewPath(
             vectorLivePoints,
             vectorPaintBrushConfig.width,
-            vectorPaintBrushConfig.presetId
+            vectorPaintBrushConfig.presetId,
+            vectorPaintSmoothing
         )
         val exactAlpha = ((vectorPaintBrushConfig.opacity.coerceIn(1, 100) / 100f) *
             android.graphics.Color.alpha(vectorPaintBrushConfig.color)).toInt().coerceIn(0, 255)
@@ -507,7 +508,16 @@ internal fun CanvasStageView.onDrawImpl(canvas: Canvas) {
             )
             StageToolMode.BEZIER -> when (selected) {
                 is BezierLayer -> overlayRenderer.drawBezierOverlay(canvas, selected, activeVertexIndex, bezierActionMode, uiInvScale)
-                is ShapeLayer -> overlayRenderer.drawShapeNodesOverlay(canvas, selected, activeShapeSubpathIdx, activeVertexIndex, uiInvScale)
+                is ShapeLayer -> overlayRenderer.drawShapeNodesOverlay(
+                    canvas, selected, activeShapeSubpathIdx, activeVertexIndex, uiInvScale,
+                    liveCornerAllMode = liveCornerAllMode,
+                    liveCornerSelectedIdx = liveCornerSelectedIdx,
+                    liveCornerActiveDrag = liveCornerActiveDrag,
+                    liveCornerDragRadiusPx = liveCornerDragRadiusPx,
+                    liveCornerDragAtMax = liveCornerDragAtMax,
+                    liveCornerDragTipX = liveCornerDragTipX,
+                    liveCornerDragTipY = liveCornerDragTipY
+                )
                 else -> Unit
             }
             StageToolMode.BITMAP_ERASER -> overlayRenderer.drawSelectionOverlay(canvas, selected, uiInvScale, activeSelectionHandle)

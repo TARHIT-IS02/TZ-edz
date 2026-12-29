@@ -1094,7 +1094,7 @@ object VectorBooleanEngine {
             val resultOutputs = ArrayList<CanvasLayer>(resultShapes.size + strokeSegments.size)
             resultOutputs.addAll(resultShapes)
             val activeStrokes = strokeSegments.filter { !it.deleted && it.points.size >= 2 }
-            activeStrokes.forEachIndexed { sIdx, seg ->
+            activeStrokes.filter { Color.alpha(it.color) > 0 && it.strokeWidth > 0f }.forEachIndexed { sIdx, seg ->
                 var minX = Float.POSITIVE_INFINITY
                 var minY = Float.POSITIVE_INFINITY
                 var maxX = Float.NEGATIVE_INFINITY
@@ -1132,11 +1132,21 @@ object VectorBooleanEngine {
                         fillEnabled = false,
                         color = seg.color,
                         stroke = StrokeConfig(
-                            enabled = true,
+                            enabled = Color.alpha(seg.color) > 0 && seg.strokeWidth > 0f,
                             color = seg.color,
-                            width = seg.strokeWidth.coerceAtLeast(1f),
-                            joinStyle = 2,
-                            capStyle = 0
+                            width = seg.strokeWidth.coerceAtLeast(0f),
+                            joinStyle = when (val tl = seg.templateLayer) {
+                                is ShapeLayer -> tl.stroke.joinStyle
+                                is BezierLayer -> tl.stroke.joinStyle
+                                is ArrowLayer -> tl.stroke.joinStyle
+                                else -> 2
+                            },
+                            capStyle = when (val tl = seg.templateLayer) {
+                                is ShapeLayer -> tl.stroke.capStyle
+                                is BezierLayer -> tl.stroke.capStyle
+                                is ArrowLayer -> tl.stroke.capStyle
+                                else -> 0
+                            }
                         )
                     )
                 )
@@ -1210,16 +1220,16 @@ object VectorBooleanEngine {
                     if (isOpenPath) {
                         val lines = flattenPathContours(p, flatStepPx = 0.25f, allowOpenTwoPoint = true)
                         val stColor = when (layer) {
-                            is BezierLayer -> layer.stroke.color
-                            is ShapeLayer -> if (layer.stroke.enabled) layer.stroke.color else layer.color
-                            is ArrowLayer -> if (layer.stroke.enabled) layer.stroke.color else layer.color
-                            else -> AppDefaults.DEFAULT_STROKE_COLOR
+                            is BezierLayer -> if (layer.stroke.enabled && Color.alpha(layer.stroke.color) > 0) layer.stroke.color else Color.TRANSPARENT
+                            is ShapeLayer -> if (layer.stroke.enabled && Color.alpha(layer.stroke.color) > 0) layer.stroke.color else Color.TRANSPARENT
+                            is ArrowLayer -> if (layer.stroke.enabled && Color.alpha(layer.stroke.color) > 0) layer.stroke.color else Color.TRANSPARENT
+                            else -> Color.TRANSPARENT
                         }
                         val stWidth = when (layer) {
-                            is BezierLayer -> layer.stroke.width.coerceAtLeast(1f)
-                            is ShapeLayer -> if (layer.stroke.enabled) layer.stroke.width.coerceAtLeast(1f) else AppDefaults.DEFAULT_STROKE_WIDTH_PX
-                            is ArrowLayer -> if (layer.stroke.enabled) layer.stroke.width.coerceAtLeast(1f) else AppDefaults.DEFAULT_STROKE_WIDTH_PX
-                            else -> AppDefaults.DEFAULT_STROKE_WIDTH_PX
+                            is BezierLayer -> if (layer.stroke.enabled && Color.alpha(layer.stroke.color) > 0) layer.stroke.width.coerceAtLeast(0.5f) else 0f
+                            is ShapeLayer -> if (layer.stroke.enabled && Color.alpha(layer.stroke.color) > 0) layer.stroke.width.coerceAtLeast(0.5f) else 0f
+                            is ArrowLayer -> if (layer.stroke.enabled && Color.alpha(layer.stroke.color) > 0) layer.stroke.width.coerceAtLeast(0.5f) else 0f
+                            else -> 0f
                         }
                         for (ln in lines) {
                             if (ln.size >= 2) {

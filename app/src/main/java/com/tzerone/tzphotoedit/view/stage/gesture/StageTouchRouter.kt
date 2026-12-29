@@ -465,7 +465,7 @@ internal fun CanvasStageView.onTouchEventImpl(event: MotionEvent): Boolean {
             val axisTol = (28f / baseScale.coerceAtLeast(0.05f)).coerceIn(12f, 80f)
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    if (kotlin.math.abs(px - mirrorAxisX) <= axisTol) {
+                    if (mirrorEnabled && kotlin.math.abs(px - mirrorAxisX) <= axisTol) {
                         mirrorDraggingAxis = true
                         vectorLivePoints.clear()
                         invalidate()
@@ -476,7 +476,11 @@ internal fun CanvasStageView.onTouchEventImpl(event: MotionEvent): Boolean {
                 }
                 MotionEvent.ACTION_MOVE -> {
                     if (mirrorDraggingAxis) {
+                        val oldAx = mirrorAxisX
                         mirrorAxisX = px
+                        if (mirrorEnabled) {
+                            onMirrorAxisChanged?.invoke(oldAx, px)
+                        }
                         postInvalidateOnAnimation()
                         return true
                     }

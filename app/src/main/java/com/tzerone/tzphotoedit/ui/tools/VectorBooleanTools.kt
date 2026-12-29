@@ -166,8 +166,9 @@ internal fun ToolPanelHost.populateVectorBooleanAndArtboardTool(
                                     project = nextProj,
                                     shape = createdShape,
                                     axisX = axisX,
-                                    mergeCenter = canvasStage.mirrorAutoMerge,
-                                    preferredGroupId = canvasStage.mirrorGroupId
+                                    mergeCenter = false,
+                                    preferredGroupId = canvasStage.mirrorGroupId,
+                                    autoGroup = true
                                 )
                                 if (mirrored != null) {
                                     nextProj = mirrored.first
@@ -604,15 +605,21 @@ internal fun ToolPanelHost.populateVectorBooleanAndArtboardTool(
                 cancelCurrentTool()
                 return true
             }
-            var blendSteps = 8
+            var blendSteps = 16
+            var blendDistancePx = 24
             var blendMode = com.tzerone.tzphotoedit.engine.BlendToolEngine.BlendSpacingMode.SPECIFIED_STEPS
+            var blendOrientation = com.tzerone.tzphotoedit.engine.BlendToolEngine.BlendOrientation.ALIGN_TO_PAGE
+            var blendReverseSpine = false
 
             fun applyBlendPreview() {
                 val res = com.tzerone.tzphotoedit.engine.BlendToolEngine.generateBlend(
                     project = baseProject,
                     selectedIds = selectedIds,
                     steps = blendSteps,
-                    mode = blendMode
+                    mode = blendMode,
+                    distancePx = blendDistancePx.toFloat(),
+                    orientation = blendOrientation,
+                    reverseSpine = blendReverseSpine
                 )
                 if (res != null) {
                     updateProjectLive(res.first)
@@ -624,8 +631,11 @@ internal fun ToolPanelHost.populateVectorBooleanAndArtboardTool(
                 centerVertically = true,
                 showActionCol = true,
                 onReset = {
-                    blendSteps = 8
+                    blendSteps = 16
+                    blendDistancePx = 24
                     blendMode = com.tzerone.tzphotoedit.engine.BlendToolEngine.BlendSpacingMode.SPECIFIED_STEPS
+                    blendOrientation = com.tzerone.tzphotoedit.engine.BlendToolEngine.BlendOrientation.ALIGN_TO_PAGE
+                    blendReverseSpine = false
                     updateProjectLive(baseProject)
                     applyBlendPreview()
                     refreshActiveTool()
@@ -633,11 +643,11 @@ internal fun ToolPanelHost.populateVectorBooleanAndArtboardTool(
             ) { left ->
                 val d = isDark()
                 val tvHint = TextView(context).apply {
-                    text = "Blending ${blendTargets.size} objects smoothly"
+                    text = "Specified Steps: $blendSteps (${blendTargets.size} objects)"
                     textSize = 12f
                     typeface = Typeface.DEFAULT_BOLD
                     setTextColor(ThemeManager.textSecondary(d))
-                    setPadding(dp(2), 0, dp(2), dp(8))
+                    setPadding(dp(2), 0, dp(2), dp(6))
                 }
                 left.addView(tvHint)
 
@@ -647,62 +657,189 @@ internal fun ToolPanelHost.populateVectorBooleanAndArtboardTool(
                     layoutParams = LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.MATCH_PARENT,
                         LinearLayout.LayoutParams.WRAP_CONTENT
-                    ).apply { bottomMargin = dp(8) }
+                    ).apply { bottomMargin = dp(6) }
                 }
-                lateinit var stepsBtn: LinearLayout
                 lateinit var smoothBtn: LinearLayout
+                lateinit var stepsBtn: LinearLayout
+                lateinit var distBtn: LinearLayout
+                lateinit var alignBtn: TextView
+                lateinit var revBtn: TextView
+                var stepsSliderRef: com.tzerone.tzphotoedit.ui.tools.SliderControl? = null
+                var distSliderRef: com.tzerone.tzphotoedit.ui.tools.SliderControl? = null
+
                 fun syncBlendModeUi() {
-                    styleProBoxyCard(stepsBtn, active = blendMode == com.tzerone.tzphotoedit.engine.BlendToolEngine.BlendSpacingMode.SPECIFIED_STEPS)
                     styleProBoxyCard(smoothBtn, active = blendMode == com.tzerone.tzphotoedit.engine.BlendToolEngine.BlendSpacingMode.SMOOTH_COLOR)
-                    tvHint.text = if (blendMode == com.tzerone.tzphotoedit.engine.BlendToolEngine.BlendSpacingMode.SMOOTH_COLOR) {
-                        "Auto smooth color blend (${blendTargets.size} objects)"
-                    } else {
-                        "Specified steps: $blendSteps (${blendTargets.size} objects)"
+                    styleProBoxyCard(stepsBtn, active = blendMode == com.tzerone.tzphotoedit.engine.BlendToolEngine.BlendSpacingMode.SPECIFIED_STEPS)
+                    styleProBoxyCard(distBtn, active = blendMode == com.tzerone.tzphotoedit.engine.BlendToolEngine.BlendSpacingMode.SPECIFIED_DISTANCE)
+                    tvHint.text = when (blendMode) {
+                        com.tzerone.tzphotoedit.engine.BlendToolEngine.BlendSpacingMode.SMOOTH_COLOR ->
+                            "Smooth Color blend (${blendTargets.size} objects)"
+                        com.tzerone.tzphotoedit.engine.BlendToolEngine.BlendSpacingMode.SPECIFIED_STEPS ->
+                            "Specified Steps: $blendSteps (${blendTargets.size} objects)"
+                        com.tzerone.tzphotoedit.engine.BlendToolEngine.BlendSpacingMode.SPECIFIED_DISTANCE ->
+                            "Specified Distance: ${blendDistancePx}px (${blendTargets.size} objects)"
                     }
+                    alignBtn.text = blendOrientation.label
+                    alignBtn.background = GradientDrawable().apply {
+                        setColor(if (blendOrientation == com.tzerone.tzphotoedit.engine.BlendToolEngine.BlendOrientation.ALIGN_TO_PATH) tealColor() else ThemeManager.cardBg(d))
+                        cornerRadius = dp(8).toFloat()
+                        setStroke(dp(1), if (blendOrientation == com.tzerone.tzphotoedit.engine.BlendToolEngine.BlendOrientation.ALIGN_TO_PATH) tealColor() else ThemeManager.borderColor(d))
+                    }
+                    alignBtn.setTextColor(if (blendOrientation == com.tzerone.tzphotoedit.engine.BlendToolEngine.BlendOrientation.ALIGN_TO_PATH) Color.WHITE else ThemeManager.textPrimary(d))
+                    revBtn.text = if (blendReverseSpine) "Reverse Spine: ON" else "Reverse Spine"
+                    revBtn.background = GradientDrawable().apply {
+                        setColor(if (blendReverseSpine) tealColor() else ThemeManager.cardBg(d))
+                        cornerRadius = dp(8).toFloat()
+                        setStroke(dp(1), if (blendReverseSpine) tealColor() else ThemeManager.borderColor(d))
+                    }
+                    revBtn.setTextColor(if (blendReverseSpine) Color.WHITE else ThemeManager.textPrimary(d))
+                }
+
+                smoothBtn = createProBoxyCard(
+                    iconRes = R.drawable.ic_blend_mode,
+                    label = "Smooth Color",
+                    active = false,
+                    widthDp = 88,
+                    heightDp = 58
+                ) {
+                    blendMode = com.tzerone.tzphotoedit.engine.BlendToolEngine.BlendSpacingMode.SMOOTH_COLOR
+                    applyBlendPreview()
+                    syncBlendModeUi()
+                }.apply {
+                    layoutParams = LinearLayout.LayoutParams(0, dp(58), 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) }
                 }
                 stepsBtn = createProBoxyCard(
                     iconRes = R.drawable.ic_sliders,
                     label = "Steps",
                     active = true,
                     widthDp = 88,
-                    heightDp = 62
+                    heightDp = 58
                 ) {
                     blendMode = com.tzerone.tzphotoedit.engine.BlendToolEngine.BlendSpacingMode.SPECIFIED_STEPS
                     applyBlendPreview()
                     syncBlendModeUi()
                 }.apply {
-                    layoutParams = LinearLayout.LayoutParams(0, dp(62), 1f).apply { setMargins(dp(3), dp(2), dp(3), dp(2)) }
+                    layoutParams = LinearLayout.LayoutParams(0, dp(58), 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) }
                 }
-                smoothBtn = createProBoxyCard(
-                    iconRes = R.drawable.ic_blend_mode,
-                    label = "Smooth Color",
+                distBtn = createProBoxyCard(
+                    iconRes = R.drawable.ic_position,
+                    label = "Distance",
                     active = false,
-                    widthDp = 100,
-                    heightDp = 62
+                    widthDp = 88,
+                    heightDp = 58
                 ) {
-                    blendMode = com.tzerone.tzphotoedit.engine.BlendToolEngine.BlendSpacingMode.SMOOTH_COLOR
+                    blendMode = com.tzerone.tzphotoedit.engine.BlendToolEngine.BlendSpacingMode.SPECIFIED_DISTANCE
                     applyBlendPreview()
                     syncBlendModeUi()
                 }.apply {
-                    layoutParams = LinearLayout.LayoutParams(0, dp(62), 1f).apply { setMargins(dp(3), dp(2), dp(3), dp(2)) }
+                    layoutParams = LinearLayout.LayoutParams(0, dp(58), 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) }
                 }
-                modeRow.addView(stepsBtn)
                 modeRow.addView(smoothBtn)
+                modeRow.addView(stepsBtn)
+                modeRow.addView(distBtn)
                 left.addView(modeRow)
 
-                addTzPhotoEditSlider(
+                // Quick Adobe Illustrator step preset chips (8, 12, 16, 20, 32)
+                val presetRow = LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { bottomMargin = dp(6) }
+                }
+                for (preset in listOf(8, 12, 16, 20, 32)) {
+                    presetRow.addView(TextView(context).apply {
+                        text = "$preset"
+                        textSize = 11.5f
+                        typeface = Typeface.DEFAULT_BOLD
+                        gravity = Gravity.CENTER
+                        setTextColor(ThemeManager.textPrimary(d))
+                        background = GradientDrawable().apply {
+                            setColor(ThemeManager.cardBg(d))
+                            cornerRadius = dp(7).toFloat()
+                            setStroke(dp(1), ThemeManager.borderColor(d))
+                        }
+                        layoutParams = LinearLayout.LayoutParams(0, dp(30), 1f).apply {
+                            setMargins(dp(2), 0, dp(2), 0)
+                        }
+                        setOnClickListener {
+                            blendSteps = preset
+                            blendMode = com.tzerone.tzphotoedit.engine.BlendToolEngine.BlendSpacingMode.SPECIFIED_STEPS
+                            stepsSliderRef?.setValue(preset)
+                            applyBlendPreview()
+                            syncBlendModeUi()
+                        }
+                    })
+                }
+                left.addView(presetRow)
+
+                stepsSliderRef = addTzPhotoEditSlider(
                     parent = left,
                     label = "Steps",
                     min = 1,
-                    max = 48,
+                    max = 200,
                     current = blendSteps,
                     formatValue = { "$it steps" }
                 ) { v ->
-                    blendSteps = v.coerceIn(1, 48)
+                    blendSteps = v.coerceIn(1, 200)
                     blendMode = com.tzerone.tzphotoedit.engine.BlendToolEngine.BlendSpacingMode.SPECIFIED_STEPS
                     applyBlendPreview()
                     syncBlendModeUi()
                 }
+
+                distSliderRef = addTzPhotoEditSlider(
+                    parent = left,
+                    label = "Distance",
+                    min = 4,
+                    max = 300,
+                    current = blendDistancePx,
+                    formatValue = { "${it}px" }
+                ) { v ->
+                    blendDistancePx = v.coerceIn(4, 300)
+                    blendMode = com.tzerone.tzphotoedit.engine.BlendToolEngine.BlendSpacingMode.SPECIFIED_DISTANCE
+                    applyBlendPreview()
+                    syncBlendModeUi()
+                }
+
+                // Orientation + Reverse Spine row
+                val optRow = LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { topMargin = dp(6) }
+                }
+                alignBtn = TextView(context).apply {
+                    textSize = 11.5f
+                    typeface = Typeface.DEFAULT_BOLD
+                    gravity = Gravity.CENTER
+                    layoutParams = LinearLayout.LayoutParams(0, dp(36), 1f).apply { marginEnd = dp(4) }
+                    setOnClickListener {
+                        blendOrientation = if (blendOrientation == com.tzerone.tzphotoedit.engine.BlendToolEngine.BlendOrientation.ALIGN_TO_PAGE) {
+                            com.tzerone.tzphotoedit.engine.BlendToolEngine.BlendOrientation.ALIGN_TO_PATH
+                        } else {
+                            com.tzerone.tzphotoedit.engine.BlendToolEngine.BlendOrientation.ALIGN_TO_PAGE
+                        }
+                        applyBlendPreview()
+                        syncBlendModeUi()
+                    }
+                }
+                revBtn = TextView(context).apply {
+                    textSize = 11.5f
+                    typeface = Typeface.DEFAULT_BOLD
+                    gravity = Gravity.CENTER
+                    layoutParams = LinearLayout.LayoutParams(0, dp(36), 1f).apply { marginStart = dp(4) }
+                    setOnClickListener {
+                        blendReverseSpine = !blendReverseSpine
+                        applyBlendPreview()
+                        syncBlendModeUi()
+                    }
+                }
+                optRow.addView(alignBtn)
+                optRow.addView(revBtn)
+                left.addView(optRow)
 
                 syncBlendModeUi()
                 applyBlendPreview()
