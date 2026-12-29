@@ -321,3 +321,7 @@
     - WebP → lossless `.webp` (`WEBP_LOSSLESS` on API 30+, `quality = 100`)
     - Unknown format fallback → lossless `.png` if `hasAlpha()`, otherwise high-quality `.jpg` (`95`).
   - Kept all v26/v30 Warp crash-safety guards intact (`warpCommitInFlight`, `@Synchronized` idempotent `recycle()`, `isDisposed || origFullBmp.isRecycled` guard inside `ioExecutor`).
+
+## v32
+- **Build Fix — `GPUImageMotionBlurFilter.java` String Literals**: Fixed all 78 `error: unclosed string literal` errors reported by `:app:compileDebugJavaWithJavac` in `job-logs.txt` by replacing literal newlines inside `MOTION_BLUR_FRAGMENT_SHADER` with properly escaped `\n` sequences matching `GPUImageZoomBlurFilter.java`.
+- **Verification**: Scanned all Java files across `app/src/main/java` for unclosed string literals (0 found), confirmed balanced braces, and note that `:app:compileDebugKotlin` already succeeded with zero errors in the uploaded CI build log.
