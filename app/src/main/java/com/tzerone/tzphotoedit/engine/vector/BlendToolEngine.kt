@@ -5,6 +5,7 @@ import com.tzerone.tzphotoedit.model.ArrowLayer
 import com.tzerone.tzphotoedit.model.BezierLayer
 import com.tzerone.tzphotoedit.model.CanvasLayer
 import com.tzerone.tzphotoedit.model.FillType
+import com.tzerone.tzphotoedit.model.GradientFill
 import com.tzerone.tzphotoedit.model.MediaImportHelper
 import com.tzerone.tzphotoedit.model.ProjectState
 import com.tzerone.tzphotoedit.model.ShapeLayer
@@ -156,7 +157,7 @@ object BlendToolEngine {
                     fillType = if (nFillOn) FillType.COLOR else FillType.NONE,
                     colorEnabled = nFillOn,
                     color = nColor,
-                    gradient = null,
+                    gradient = a.gradient,
                     fillOpacity = nFillOp,
                     stroke = a.stroke.copy(
                         enabled = nStrokeOn && nStrokeW > 0f,
@@ -236,7 +237,7 @@ object BlendToolEngine {
                     y = ny,
                     rotation = nRot,
                     opacity = nOp,
-                    textSize = lerp(a.textSize, b.textSize, t).coerceAtLeast(6f),
+                    fontSize = lerp(a.fontSize, b.fontSize, t).coerceAtLeast(6f),
                     color = lerpColor(a.effectiveFillColor(), b.effectiveFillColor(), t),
                     stroke = a.stroke.copy(
                         enabled = a.stroke.enabled || b.stroke.enabled,
@@ -250,7 +251,7 @@ object BlendToolEngine {
                 // Cross-type fallback: smoothly interpolate transform, opacity & primary color
                 val nColor = lerpColor(extractPrimaryColor(a), extractPrimaryColor(b), t)
                 when (a) {
-                    is ShapeLayer -> a.copy(id = newId, name = newName, x = nx, y = ny, width = nw, height = nh, rotation = nRot, opacity = nOp, color = nColor, gradient = null, groupId = null)
+                    is ShapeLayer -> a.copy(id = newId, name = newName, x = nx, y = ny, width = nw, height = nh, rotation = nRot, opacity = nOp, color = nColor, gradient = a.gradient, groupId = null)
                     is BezierLayer -> a.copy(id = newId, name = newName, x = nx, y = ny, width = nw, height = nh, rotation = nRot, opacity = nOp, color = nColor, groupId = null)
                     is ArrowLayer -> a.copy(id = newId, name = newName, x = nx, y = ny, width = nw, height = nh, rotation = nRot, opacity = nOp, color = nColor, groupId = null)
                     is TextLayer -> a.copy(id = newId, name = newName, x = nx, y = ny, rotation = nRot, opacity = nOp, color = nColor, groupId = null)

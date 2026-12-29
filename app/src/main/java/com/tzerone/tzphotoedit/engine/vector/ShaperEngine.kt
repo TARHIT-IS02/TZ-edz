@@ -9,6 +9,7 @@ import com.tzerone.tzphotoedit.model.AppSettingsStore
 import com.tzerone.tzphotoedit.model.BoundedShapeLabel
 import com.tzerone.tzphotoedit.model.CanvasLayer
 import com.tzerone.tzphotoedit.model.FillType
+import com.tzerone.tzphotoedit.model.GradientFill
 import com.tzerone.tzphotoedit.model.MediaImportHelper
 import com.tzerone.tzphotoedit.model.ProjectState
 import com.tzerone.tzphotoedit.model.RememberedShapeStyle
@@ -595,7 +596,7 @@ object ShaperEngine {
                 fillType = if (!effFillOn) FillType.NONE else if (fillEnabledOverride == true) FillType.COLOR else remembered.fillType,
                 colorEnabled = effFillOn,
                 color = if (fillEnabledOverride == true || remembered.fillType == FillType.NONE) defaultFillColor else remembered.fillColor,
-                gradient = if (fillEnabledOverride == true) null else remembered.fillGradient,
+                gradient = remembered.fillGradient ?: GradientFill(),
                 fillOpacity = if (!effFillOn) 0 else 100,
                 stroke = strokeCfg
             )
@@ -676,7 +677,7 @@ object ShaperEngine {
             fillType = if (!effFillOn) FillType.NONE else if (fillEnabledOverride == true) FillType.COLOR else remembered.fillType,
             colorEnabled = effFillOn,
             color = if (fillEnabledOverride == true || remembered.fillType == FillType.NONE) defaultFillColor else remembered.fillColor,
-            gradient = if (fillEnabledOverride == true) null else remembered.fillGradient,
+            gradient = remembered.fillGradient ?: GradientFill(),
             fillOpacity = if (!effFillOn) 0 else 100,
             stroke = strokeCfg
         )

@@ -751,6 +751,7 @@ internal fun CanvasStageView.handleShapeNodeTouchImpl(event: MotionEvent, sel: S
     }
     if (!sx.isFinite() || !sy.isFinite()) return
 
+    val uiInvScale = 1f / (baseScale * zoom).coerceAtLeast(0.05f)
     val hitThresh = max(44f / baseScale.coerceAtLeast(0.01f), 32f)
     val subpaths = try {
         com.tzerone.tzphotoedit.engine.VectorPathNodeEditor.extractSubpaths(sel)

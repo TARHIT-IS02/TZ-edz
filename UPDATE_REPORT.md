@@ -42,3 +42,8 @@
 - `view/stage/overlay/SelectionAndHandleOverlays.kt`
 - `view/stage/gesture/StageOverlayToolTouch.kt`
 - `UPDATE_REPORT.md`
+
+## Build Fix Pass (from GitHub Actions Log #1)
+- **`BlendToolEngine.kt`**: Replaced non-null `gradient = null` assignments with `gradient = a.gradient` and replaced `textSize` with `fontSize` on `TextLayer`.
+- **`ShaperEngine.kt`**: Added `import com.tzerone.tzphotoedit.model.GradientFill` and replaced nullable `gradient = if (fillEnabledOverride == true) null else remembered.fillGradient` with `gradient = remembered.fillGradient ?: GradientFill()`.
+- **`StageOverlayToolTouch.kt`**: Defined `val uiInvScale = 1f / (baseScale * zoom).coerceAtLeast(0.05f)` in `handleShapeNodeTouch` so Live Corner hit-testing and drag scaling compile cleanly.
