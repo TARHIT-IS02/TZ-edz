@@ -129,4 +129,82 @@ class MirrorLiveSyncTest {
         assertEquals("copy_y", MirrorAndVectorPaintEngine.findMirrorPartner(project, "orig_x")?.id)
         assertNull(MirrorAndVectorPaintEngine.findMirrorPartner(project, "solo_1"))
     }
+
+    @Test
+    fun syncMirrorTransform_syncsAllEffectsAndMirrorsHorizontalOffsets() {
+        val axisX = 500f
+        val main = ShapeLayer(
+            id = "shp_fx_1",
+            name = "Star",
+            x = 300f,
+            y = 300f,
+            color = 0xFFFF0000.toInt(),
+            colorEnabled = true,
+            textureFlipX = false,
+            shadow = com.tzerone.tzphotoedit.model.ShadowConfig(enabled = true, blur = 12f, offsetX = 10f, offsetY = 6f),
+            innerShadow = com.tzerone.tzphotoedit.model.ShadowConfig(enabled = true, blur = 8f, offsetX = -4f, offsetY = 3f),
+            glow = com.tzerone.tzphotoedit.model.GlowConfig(enabled = true, radius = 14f),
+            blendMode = com.tzerone.tzphotoedit.model.LayerBlendMode.MULTIPLY
+        )
+        val twin = MirrorAndVectorPaintEngine.createMirroredCopy(
+            layer = main,
+            axisX = axisX,
+            id = "shp_fx_1__mir",
+            name = "Star (Mirror)"
+        )
+        val project = ProjectState(id = "test_proj", layers = listOf(main, twin))
+        val synced = MirrorAndVectorPaintEngine.syncMirrorTransform(project, main, axisX)
+        val updatedTwin = synced.layers.first { it.id == "shp_fx_1__mir" } as ShapeLayer
+
+        assertEquals(0xFFFF0000.toInt(), updatedTwin.color)
+        assertEquals(true, updatedTwin.colorEnabled)
+        assertEquals(true, updatedTwin.textureFlipX)
+        assertEquals(-10f, updatedTwin.shadow.offsetX, 0.01f)
+        assertEquals(6f, updatedTwin.shadow.offsetY, 0.01f)
+        assertEquals(4f, updatedTwin.innerShadow.offsetX, 0.01f)
+        assertEquals(true, updatedTwin.glow.enabled)
+        assertEquals(14f, updatedTwin.glow.radius, 0.01f)
+        assertEquals(com.tzerone.tzphotoedit.model.LayerBlendMode.MULTIPLY, updatedTwin.blendMode)
+    }
+
+    @Test
+    fun duplicateWithMirrorPair_createsSeparateGroupAndMirroredTwin() {
+        val axisX = 500f
+        val origGroup = LayerGroup(id = "grp_1", name = "Mirror Group", kind = LayerContainerKind.GROUP)
+        val main = ShapeLayer(id = "shp_1", name = "Circle", x = 300f, y = 250f, rotation = 20f, groupId = "grp_1")
+        val twin = MirrorAndVectorPaintEngine.createMirroredCopy(main, axisX, id = "shp_1__mir", name = "Circle (Mirror)", groupId = "grp_1")
+        val project = ProjectState(id = "test_proj", layers = listOf(main, twin), layerGroups = listOf(origGroup))
+
+        val (afterDup, cloneId) = MirrorAndVectorPaintEngine.duplicateWithMirrorPair(
+            project = project,
+            source = main,
+            newId = "copy_100",
+            offsetX = 40f,
+            offsetY = 30f,
+            mirrorAxisX = axisX
+        )
+
+        assertEquals(4, afterDup.layers.size)
+        assertEquals(2, afterDup.layerGroups.size)
+        val clone = afterDup.layers.first { it.id == cloneId } as ShapeLayer
+        val cloneTwin = afterDup.layers.first { it.id == "${cloneId}__mir" } as ShapeLayer
+        assertEquals(340f, clone.x, 0.01f)
+        assertEquals(660f, cloneTwin.x, 0.01f)
+        assertEquals(280f, cloneTwin.y, 0.01f)
+        assertEquals(-20f, cloneTwin.rotation, 0.01f)
+        assertEquals(clone.groupId, cloneTwin.groupId)
+        assertEquals(true, clone.groupId != "grp_1")
+    }
+
+    @Test
+    fun syncMirrorDelete_removesBothSidesAndPrunesEmptyGroup() {
+        val origGroup = LayerGroup(id = "grp_1", name = "Mirror Group", kind = LayerContainerKind.GROUP)
+        val main = ShapeLayer(id = "shp_1", name = "Circle", x = 300f, y = 250f, groupId = "grp_1")
+        val twin = MirrorAndVectorPaintEngine.createMirroredCopy(main, 500f, id = "shp_1__mir", name = "Circle (Mirror)", groupId = "grp_1")
+        val project = ProjectState(id = "test_proj", layers = listOf(main, twin), layerGroups = listOf(origGroup))
+
+        val afterDel = MirrorAndVectorPaintEngine.syncMirrorDelete(project, "shp_1__mir")
+        assertEquals(0, afterDel.layers.size)
+        assertEquals(0, afterDel.layerGroups.size)
+    }
 }

@@ -8,6 +8,7 @@ import com.tzerone.tzphotoedit.engine.TzPhotoEditRenderer
 import com.tzerone.tzphotoedit.engine.VectorBooleanEngine
 import com.tzerone.tzphotoedit.engine.VectorBooleanOp
 import com.tzerone.tzphotoedit.model.LayerContainerKind
+import com.tzerone.tzphotoedit.model.ShapeLayer
 
 internal fun LayersDrawerController.setupLayerFooterListeners() {
         binding.btnCloseLayers.setOnClickListener {
@@ -75,19 +76,58 @@ internal fun LayersDrawerController.setupLayerFooterListeners() {
                     val selectedInOrder = proj.layers.filter { it.id in targetIds }
                     if (selectedInOrder.isEmpty()) return@onMutateProject proj
                     val existingIds = proj.layers.mapTo(HashSet(proj.layers.size + selectedInOrder.size)) { it.id }
-                    val clones = selectedInOrder.map { src ->
-                        val cloneId = allocateUniqueId("copy", existingIds, baseTime)
-                        newSelectedIds.add(cloneId)
-                        LayerCopyHelper.duplicateAsUnlocked(
-                            source = src,
-                            newId = cloneId,
-                            offsetX = 32f,
-                            offsetY = 32f,
-                            maxCenterX = wsBounds.right,
-                            maxCenterY = wsBounds.bottom
-                        )
+                    if (isMirrorEnabled()) {
+                        val axisX = getMirrorAxisX()
+                        val handledPartners = HashSet<String>()
+                        var cur = proj
+                        for (src in selectedInOrder) {
+                            if (src.id in handledPartners) continue
+                            val cloneId = allocateUniqueId("copy", existingIds, baseTime)
+                            if (src is ShapeLayer) {
+                                com.tzerone.tzphotoedit.engine.MirrorAndVectorPaintEngine.findMirrorPartner(cur, src.id)
+                                    ?.let { handledPartners.add(it.id) }
+                                val (nextProj, pairCloneId) = com.tzerone.tzphotoedit.engine.MirrorAndVectorPaintEngine.duplicateWithMirrorPair(
+                                    project = cur,
+                                    source = src,
+                                    newId = cloneId,
+                                    offsetX = 32f,
+                                    offsetY = 32f,
+                                    mirrorAxisX = axisX,
+                                    maxCenterX = wsBounds.right,
+                                    maxCenterY = wsBounds.bottom
+                                )
+                                existingIds.add("${pairCloneId}${com.tzerone.tzphotoedit.engine.MirrorAndVectorPaintEngine.MIRROR_ID_SUFFIX}")
+                                newSelectedIds.add(pairCloneId)
+                                cur = nextProj
+                            } else {
+                                val clone = LayerCopyHelper.duplicateAsUnlocked(
+                                    source = src,
+                                    newId = cloneId,
+                                    offsetX = 32f,
+                                    offsetY = 32f,
+                                    maxCenterX = wsBounds.right,
+                                    maxCenterY = wsBounds.bottom
+                                )
+                                newSelectedIds.add(cloneId)
+                                cur = cur.copy(layers = cur.layers + clone)
+                            }
+                        }
+                        cur
+                    } else {
+                        val clones = selectedInOrder.map { src ->
+                            val cloneId = allocateUniqueId("copy", existingIds, baseTime)
+                            newSelectedIds.add(cloneId)
+                            LayerCopyHelper.duplicateAsUnlocked(
+                                source = src,
+                                newId = cloneId,
+                                offsetX = 32f,
+                                offsetY = 32f,
+                                maxCenterX = wsBounds.right,
+                                maxCenterY = wsBounds.bottom
+                            )
+                        }
+                        proj.copy(layers = proj.layers + clones)
                     }
-                    proj.copy(layers = proj.layers + clones)
                 }
                 if (newSelectedIds.isNotEmpty()) {
                     if (multiSelectMode) {

@@ -38,9 +38,38 @@ internal fun MainActivity.duplicateSelectedLayerImpl() {
     val step = (24f / z).coerceIn(8f, 40f)
     val targetX = (sel.x + step).coerceIn(ab.x, ab.x + ab.width)
     val targetY = (sel.y + step).coerceIn(ab.y, ab.y + ab.height)
+    val newId = "copy_${System.currentTimeMillis()}_${MediaImportHelper.nextSequenceId()}"
+    if (sel is ShapeLayer && binding.canvasStage.mirrorEnabled) {
+        val axisX = if (binding.canvasStage.mirrorAxisInitialized) {
+            binding.canvasStage.mirrorAxisX
+        } else {
+            ab.x + ab.width * 0.5f
+        }
+        history.push(project)
+        val (updatedProj, cloneId) = com.tzerone.tzphotoedit.engine.MirrorAndVectorPaintEngine.duplicateWithMirrorPair(
+            project = project,
+            source = sel,
+            newId = newId,
+            offsetX = targetX - sel.x,
+            offsetY = targetY - sel.y,
+            mirrorAxisX = axisX,
+            maxCenterX = ab.x + ab.width,
+            maxCenterY = ab.y + ab.height
+        )
+        project = updatedProj
+        selectedLayerIds = emptySet()
+        selectedLayerId = cloneId
+        if (isLayersDrawerInitialized) {
+            layersDrawerController.setExternalSelection(emptySet(), refreshList = false)
+        }
+        syncUi()
+        hasUnsavedAutoSaveChanges = true
+        saveAutoSave(immediate = true)
+        return
+    }
     val clone = LayerCopyHelper.duplicateAsUnlocked(
         source = sel,
-        newId = "copy_${System.currentTimeMillis()}_${MediaImportHelper.nextSequenceId()}",
+        newId = newId,
         offsetX = targetX - sel.x,
         offsetY = targetY - sel.y
     )
@@ -271,12 +300,21 @@ internal fun MainActivity.deleteSelectedLayerImpl() {
 }
 
 internal fun MainActivity.performDeleteLayerImpl(selId: String) {
+    val mirrorOn = binding.canvasStage.mirrorEnabled
+    val partnerId = if (mirrorOn) {
+        com.tzerone.tzphotoedit.engine.MirrorAndVectorPaintEngine.findMirrorPartner(project, selId)?.id
+    } else null
     mutateProject(pushToHistory = true) { p ->
-        MultiSelectAndArtboardMath.pruneEmptyFolders(
-            p.copy(layers = p.layers.filterNot { it.id == selId })
-        )
+        if (mirrorOn) {
+            com.tzerone.tzphotoedit.engine.MirrorAndVectorPaintEngine.syncMirrorDelete(p, selId)
+        } else {
+            MultiSelectAndArtboardMath.pruneEmptyFolders(
+                p.copy(layers = p.layers.filterNot { it.id == selId })
+            )
+        }
     }
-    val remainingMulti = selectedLayerIds - selId
+    val removedIds = if (partnerId != null) setOf(selId, partnerId) else setOf(selId)
+    val remainingMulti = selectedLayerIds - removedIds
     selectedLayerIds = if (remainingMulti.size >= 2) remainingMulti else emptySet()
     selectedLayerId = if (remainingMulti.size == 1) remainingMulti.firstOrNull() else null
     if (isLayersDrawerInitialized) {
@@ -295,18 +333,62 @@ internal fun MainActivity.duplicateMultiSelectedLayersImpl() {
         return
     }
     val baseTs = System.currentTimeMillis()
-    val copies = targets.mapIndexed { idx, src ->
-        LayerCopyHelper.duplicateAsUnlocked(
-            source = src,
-            newId = "copy_${baseTs}_${idx}_${MediaImportHelper.nextSequenceId()}",
-            offsetX = 40f,
-            offsetY = 40f
-        )
+    val newIds = LinkedHashSet<String>()
+    if (binding.canvasStage.mirrorEnabled) {
+        val ab = project.activeArtboard()
+        val axisX = if (binding.canvasStage.mirrorAxisInitialized) {
+            binding.canvasStage.mirrorAxisX
+        } else {
+            ab.x + ab.width * 0.5f
+        }
+        val handledPartnerIds = HashSet<String>()
+        mutateProject(pushToHistory = true) { p ->
+            var cur = p
+            targets.forEachIndexed { idx, src ->
+                if (src.id in handledPartnerIds) return@forEachIndexed
+                val copyId = "copy_${baseTs}_${idx}_${MediaImportHelper.nextSequenceId()}"
+                if (src is ShapeLayer) {
+                    val partner = com.tzerone.tzphotoedit.engine.MirrorAndVectorPaintEngine.findMirrorPartner(cur, src.id)
+                    if (partner != null) handledPartnerIds.add(partner.id)
+                    val (nextProj, cloneId) = com.tzerone.tzphotoedit.engine.MirrorAndVectorPaintEngine.duplicateWithMirrorPair(
+                        project = cur,
+                        source = src,
+                        newId = copyId,
+                        offsetX = 40f,
+                        offsetY = 40f,
+                        mirrorAxisX = axisX,
+                        maxCenterX = ab.x + ab.width,
+                        maxCenterY = ab.y + ab.height
+                    )
+                    cur = nextProj
+                    newIds.add(cloneId)
+                } else {
+                    val clone = LayerCopyHelper.duplicateAsUnlocked(
+                        source = src,
+                        newId = copyId,
+                        offsetX = 40f,
+                        offsetY = 40f
+                    )
+                    cur = cur.copy(layers = cur.layers + clone)
+                    newIds.add(clone.id)
+                }
+            }
+            cur
+        }
+    } else {
+        val copies = targets.mapIndexed { idx, src ->
+            LayerCopyHelper.duplicateAsUnlocked(
+                source = src,
+                newId = "copy_${baseTs}_${idx}_${MediaImportHelper.nextSequenceId()}",
+                offsetX = 40f,
+                offsetY = 40f
+            )
+        }
+        mutateProject(pushToHistory = true) { p ->
+            p.copy(layers = p.layers + copies)
+        }
+        copies.forEach { newIds.add(it.id) }
     }
-    mutateProject(pushToHistory = true) { p ->
-        p.copy(layers = p.layers + copies)
-    }
-    val newIds = copies.mapTo(LinkedHashSet()) { it.id }
     if (newIds.size >= 2) {
         setMultiSelection(newIds, updateDrawer = true)
     } else if (newIds.size == 1) {
@@ -322,10 +404,15 @@ internal fun MainActivity.deleteMultiSelectedLayersImpl() {
         return
     }
     val runDelete = {
+        val mirrorOn = binding.canvasStage.mirrorEnabled
         mutateProject(pushToHistory = true) { p ->
-            MultiSelectAndArtboardMath.pruneEmptyFolders(
-                p.copy(layers = p.layers.filterNot { it.id in targetIds })
-            )
+            if (mirrorOn) {
+                com.tzerone.tzphotoedit.engine.MirrorAndVectorPaintEngine.syncMirrorDeleteMultiple(p, targetIds)
+            } else {
+                MultiSelectAndArtboardMath.pruneEmptyFolders(
+                    p.copy(layers = p.layers.filterNot { it.id in targetIds })
+                )
+            }
         }
         selectedLayerIds = emptySet()
         selectedLayerId = null

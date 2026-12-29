@@ -46,7 +46,9 @@ class LayersDrawerController(
     internal val onLaunchShapeBuilder: ((List<CanvasLayer>) -> Unit)? = null,
     internal val onSelectLayerGroup: (String) -> Unit = {},
     internal val onEnterLayerGroup: (String?) -> Unit = {},
-    internal val getSelectedGroupLayerIds: () -> Set<String> = { emptySet() }
+    internal val getSelectedGroupLayerIds: () -> Set<String> = { emptySet() },
+    internal val isMirrorEnabled: () -> Boolean = { false },
+    internal val getMirrorAxisX: () -> Float = { getProject().activeArtboard().let { it.x + it.width * 0.5f } }
 ) {
     internal var multiSelectMode = false
     internal val checkedIds = LinkedHashSet<String>()

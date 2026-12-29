@@ -362,6 +362,7 @@ object MirrorAndVectorPaintEngine {
             rotY = mirroredRotY,
             opacity = shape.opacity,
             hidden = shape.hidden,
+            blendMode = shape.blendMode,
             shapeLabel = shape.shapeLabel,
             cornerRadius = shape.cornerRadius,
             cornerRadii = mirrorCornerRadiiHorizontally(shape.cornerRadii),
@@ -372,8 +373,44 @@ object MirrorAndVectorPaintEngine {
             color = shape.color,
             fillOpacity = shape.fillOpacity,
             gradient = shape.gradient,
+            textureUri = shape.textureUri,
+            textureScale = shape.textureScale,
+            textureOffsetX = shape.textureOffsetX,
+            textureOffsetY = shape.textureOffsetY,
+            textureRotation = shape.textureRotation,
+            textureOpacity = shape.textureOpacity,
+            textureTileMode = shape.textureTileMode,
+            textureFitMode = shape.textureFitMode,
+            textureFlipX = !shape.textureFlipX,
+            textureFlipY = shape.textureFlipY,
+            textureBrightness = shape.textureBrightness,
+            textureContrast = shape.textureContrast,
+            textureSaturation = shape.textureSaturation,
+            textureBlendMode = shape.textureBlendMode,
+            materialEnabled = shape.materialEnabled,
             stroke = shape.stroke,
-            customVectorPath = mirroredCvp
+            shadow = shape.shadow.copy(offsetX = -shape.shadow.offsetX),
+            innerShadow = shape.innerShadow.copy(offsetX = -shape.innerShadow.offsetX),
+            emboss = shape.emboss,
+            threeD = shape.threeD,
+            threeDShadow = shape.threeDShadow,
+            shining = shape.shining,
+            glow = shape.glow,
+            relight = shape.relight,
+            rimLight = shape.rimLight,
+            colorGrading = shape.colorGrading,
+            maskEnabled = shape.maskEnabled,
+            maskInvert = shape.maskInvert,
+            maskPoints = shape.maskPoints,
+            shapeMask = shape.shapeMask,
+            boxPadding = shape.boxPadding,
+            perspectiveEnabled = shape.perspectiveEnabled,
+            perspectivePoints = shape.perspectivePoints,
+            customVectorPath = mirroredCvp,
+            gradientCrop = shape.gradientCrop,
+            reflection = shape.reflection,
+            realisticShadow = shape.realisticShadow,
+            radialRepeat = shape.radialRepeat
         )
         if (updatedPartner == partner) return project
         return project.copy(
@@ -417,10 +454,76 @@ object MirrorAndVectorPaintEngine {
      * Removes both a mirrored shape and its paired reflection in a single atomic project update.
      */
     fun syncMirrorDelete(project: ProjectState, layerId: String): ProjectState {
-        val partner = findMirrorPartner(project, layerId) ?: return project.copy(
-            layers = project.layers.filterNot { it.id == layerId }
+        val partner = findMirrorPartner(project, layerId)
+        val removeIds = if (partner != null) setOf(layerId, partner.id) else setOf(layerId)
+        return MultiSelectAndArtboardMath.pruneEmptyFolders(
+            project.copy(layers = project.layers.filterNot { it.id in removeIds })
         )
-        return project.copy(layers = project.layers.filterNot { it.id == layerId || it.id == partner.id })
+    }
+
+    /**
+     * Removes every layer in [layerIds] together with any paired mirror partners in a single
+     * atomic update and prunes any Mirror Groups that become empty.
+     */
+    fun syncMirrorDeleteMultiple(project: ProjectState, layerIds: Set<String>): ProjectState {
+        if (layerIds.isEmpty()) return project
+        val removeIds = HashSet<String>(layerIds)
+        for (id in layerIds) {
+            findMirrorPartner(project, id)?.let { removeIds.add(it.id) }
+        }
+        return MultiSelectAndArtboardMath.pruneEmptyFolders(
+            project.copy(layers = project.layers.filterNot { it.id in removeIds })
+        )
+    }
+
+    /**
+     * Duplicates a [ShapeLayer] together with its mirrored partner across [mirrorAxisX],
+     * placing the newly created pair into its own dedicated Mirror Group.
+     * Pure Kotlin so it works identically from canvas actions, layers drawer, and JVM unit tests.
+     */
+    fun duplicateWithMirrorPair(
+        project: ProjectState,
+        source: ShapeLayer,
+        newId: String,
+        offsetX: Float,
+        offsetY: Float,
+        mirrorAxisX: Float,
+        maxCenterX: Float? = null,
+        maxCenterY: Float? = null
+    ): Pair<ProjectState, String> {
+        val (projWithGroup, newGroupId) = ensureMirrorGroup(project, preferredGroupId = null)
+        val cleanBaseId = newId.removeSuffix(MIRROR_ID_SUFFIX)
+        val partnerId = "${cleanBaseId}$MIRROR_ID_SUFFIX"
+        val cleanBaseName = source.name.removeSuffix(" (Mirror)").removeSuffix(" (R)").trim().ifBlank { "Shape" }
+        val targetX = (source.x + offsetX).let { if (maxCenterX != null) it.coerceAtMost(maxCenterX) else it }
+        val targetY = (source.y + offsetY).let { if (maxCenterY != null) it.coerceAtMost(maxCenterY) else it }
+        val clone = source.copy(
+            id = cleanBaseId,
+            name = cleanBaseName,
+            x = targetX,
+            y = targetY,
+            locked = false,
+            groupId = newGroupId,
+            linkGroupId = null
+        )
+        val mirroredTwin = clone.copy(
+            id = partnerId,
+            name = "$cleanBaseName (Mirror)",
+            x = 2f * mirrorAxisX - clone.x,
+            y = clone.y,
+            rotation = -clone.rotation,
+            rotY = -clone.rotY,
+            cornerRadii = mirrorCornerRadiiHorizontally(clone.cornerRadii),
+            cornerEnabled = mirrorCornerEnabledHorizontally(clone.cornerEnabled),
+            textureFlipX = !clone.textureFlipX,
+            shadow = clone.shadow.copy(offsetX = -clone.shadow.offsetX),
+            innerShadow = clone.innerShadow.copy(offsetX = -clone.innerShadow.offsetX),
+            customVectorPath = clone.customVectorPath?.let { mirrorSerializedVectorPathHorizontally(it) },
+            locked = false,
+            groupId = newGroupId,
+            linkGroupId = null
+        )
+        return projWithGroup.copy(layers = projWithGroup.layers + clone + mirroredTwin) to clone.id
     }
 
     /**

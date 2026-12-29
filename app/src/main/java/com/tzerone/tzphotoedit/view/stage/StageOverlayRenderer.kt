@@ -42,6 +42,23 @@ import kotlin.math.sin
 internal class StageOverlayRenderer {
 
     internal val tempArcRect = RectF()
+    internal val tempLcPillRect = RectF()
+    internal val lcArcPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        color = Color.parseColor("#2F6BFF")
+    }
+    internal val lcPillTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        typeface = android.graphics.Typeface.DEFAULT_BOLD
+    }
+    internal val lcPillBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = Color.argb(232, 30, 41, 59)
+    }
+    internal val lcPillBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        color = Color.argb(180, 148, 163, 184)
+    }
     internal val tempPath = Path()
     internal val tempMaskOverlayPath = Path()
     internal val tempStageRect = RectF()

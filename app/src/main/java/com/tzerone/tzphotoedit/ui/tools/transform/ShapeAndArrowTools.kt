@@ -422,38 +422,73 @@ internal fun ToolPanelHost.buildPickShapeToolUi(body: LinearLayout, sel: CanvasL
             text = "fill color :"
             textSize = 12.5f
             setTextColor(ThemeManager.textSecondary(d))
-            setPadding(dp(2), dp(2), dp(2), dp(2))
+            setPadding(dp(2), dp(2), dp(2), dp(4))
         })
 
-        addUnifiedColorSection(
-            parent = left,
-            sectionKey = "shape_inline_fill",
-            showEnableToggle = false,
-            title = null,
-            supportsGradient = true,
-            initialGradientMode = (initialShape.effectiveFillType() == FillType.GRADIENT),
-            allowImportExport = false,
-            currentColor = { (getSelectedLayer() as? ShapeLayer)?.effectiveFillColor() ?: Color.WHITE },
-            currentGradient = { (getSelectedLayer() as? ShapeLayer)?.gradient ?: GradientFill() },
-            onPickColor = { c ->
-                (getSelectedLayer() as? ShapeLayer)?.let { cur ->
-                    updateSelectedLayerLive(cur.copy(colorEnabled = true, fillType = FillType.COLOR, color = c, textureUri = null))
-                }
-            },
-            onPickGradient = { g ->
-                (getSelectedLayer() as? ShapeLayer)?.let { cur ->
-                    updateSelectedLayerLive(cur.copy(colorEnabled = true, fillType = FillType.GRADIENT, gradient = g, textureUri = null))
-                }
-            },
-            onPickNone = {
-                (getSelectedLayer() as? ShapeLayer)?.let { cur ->
-                    updateSelectedLayerLive(cur.copy(colorEnabled = false, fillType = FillType.NONE, color = Color.TRANSPARENT, textureUri = null))
-                }
-            },
-            isNoneSelected = {
-                (getSelectedLayer() as? ShapeLayer)?.effectiveFillType() == FillType.NONE
+        // Clean two-button selector: [No Color] | [Color] (use the dedicated Color/Gradient tool for hues & gradients)
+        val fillModeRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(6) }
+        }
+        val btnNoColor = TextView(context).apply {
+            text = "No Color"
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            minimumHeight = dp(40)
+            layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f).apply { marginEnd = dp(6) }
+        }
+        val btnColorFill = TextView(context).apply {
+            text = "Color"
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            minimumHeight = dp(40)
+            layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f)
+        }
+        fun styleFillModeButtons() {
+            val isNone = ((getSelectedLayer() as? ShapeLayer)?.effectiveFillType() ?: initialShape.effectiveFillType()) == FillType.NONE
+            btnNoColor.setTextColor(ThemeManager.pillTextColor(d, isNone))
+            btnNoColor.background = ThemeManager.pillDrawable(context, d, active = isNone, radiusDp = 10)
+            btnColorFill.setTextColor(ThemeManager.pillTextColor(d, !isNone))
+            btnColorFill.background = ThemeManager.pillDrawable(context, d, active = !isNone, radiusDp = 10)
+        }
+        btnNoColor.setOnClickListener {
+            (getSelectedLayer() as? ShapeLayer)?.let { cur ->
+                updateSelectedLayerLive(
+                    cur.copy(
+                        colorEnabled = false,
+                        fillType = FillType.NONE,
+                        color = Color.TRANSPARENT,
+                        textureUri = null
+                    )
+                )
             }
-        )
+            styleFillModeButtons()
+        }
+        btnColorFill.setOnClickListener {
+            (getSelectedLayer() as? ShapeLayer)?.let { cur ->
+                val restoreColor = if (cur.color == Color.TRANSPARENT) Color.WHITE else cur.color
+                updateSelectedLayerLive(
+                    cur.copy(
+                        colorEnabled = true,
+                        fillType = FillType.COLOR,
+                        color = restoreColor,
+                        fillOpacity = if (cur.fillOpacity <= 0) 100 else cur.fillOpacity,
+                        textureUri = null
+                    )
+                )
+            }
+            styleFillModeButtons()
+        }
+        fillModeRow.addView(btnNoColor)
+        fillModeRow.addView(btnColorFill)
+        styleFillModeButtons()
+        left.addView(fillModeRow)
 
         // 4. Stroke Section: stroke width + opacity + stroke color/gradient + 3 join buttons + blur radius
         left.addView(TextView(context).apply {

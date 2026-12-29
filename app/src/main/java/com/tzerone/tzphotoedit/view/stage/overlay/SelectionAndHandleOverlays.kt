@@ -644,10 +644,8 @@ internal fun StageOverlayRenderer.drawShapeNodesOverlayImpl(
             // Draw subtle blue rounded corner arc hint on focused single corner or max limit
             if ((isCornerFocused || isAtMax) && cw.currentRadiusPx > 1f) {
                 val r = cw.currentRadiusPx
-                val arcPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                    style = android.graphics.Paint.Style.STROKE
+                val arcPaint = lcArcPaint.apply {
                     strokeWidth = (if (isAtMax) 3.4f else 2.4f) * invScale
-                    color = Color.parseColor("#2F6BFF")
                 }
                 if (layer.customVectorPath == null &&
                     layer.shapeLabel == com.tzerone.tzphotoedit.model.BoundedShapeLabel.RECT
@@ -666,38 +664,27 @@ internal fun StageOverlayRenderer.drawShapeNodesOverlayImpl(
 
         // Floating live radius pill tooltip ("R: 36.4 px") while dragging a corner widget
         if (liveCornerActiveDrag) {
-            val label = String.format(java.util.Locale.US, "R: %.1f px", liveCornerDragRadiusPx)
-            val textPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.WHITE
-                textSize = 13.5f * invScale
-                typeface = android.graphics.Typeface.DEFAULT_BOLD
-            }
-            val bgPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                style = android.graphics.Paint.Style.FILL
-                color = Color.argb(232, 30, 41, 59)
-            }
-            val borderPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                style = android.graphics.Paint.Style.STROKE
-                strokeWidth = 1.2f * invScale
-                color = Color.argb(180, 148, 163, 184)
-            }
-            val tw = textPaint.measureText(label)
+            val tenths = (liveCornerDragRadiusPx * 10f).toInt()
+            val label = "R: ${tenths / 10}.${tenths % 10} px"
+            lcPillTextPaint.textSize = 13.5f * invScale
+            lcPillBorderPaint.strokeWidth = 1.2f * invScale
+            val tw = lcPillTextPaint.measureText(label)
             val padX = 10f * invScale
             val padY = 6f * invScale
             val tipPt = mapPt(liveCornerDragTipX, liveCornerDragTipY)
             if (tipPt != null) {
                 val tx = tipPt.first + 18f * invScale
                 val ty = tipPt.second - 18f * invScale
-                val rect = android.graphics.RectF(
+                tempLcPillRect.set(
                     tx,
-                    ty - textPaint.textSize - padY,
+                    ty - lcPillTextPaint.textSize - padY,
                     tx + tw + padX * 2f,
                     ty + padY
                 )
                 val cr = 6f * invScale
-                canvas.drawRoundRect(rect, cr, cr, bgPaint)
-                canvas.drawRoundRect(rect, cr, cr, borderPaint)
-                canvas.drawText(label, rect.left + padX, ty - 1f * invScale, textPaint)
+                canvas.drawRoundRect(tempLcPillRect, cr, cr, lcPillBgPaint)
+                canvas.drawRoundRect(tempLcPillRect, cr, cr, lcPillBorderPaint)
+                canvas.drawText(label, tempLcPillRect.left + padX, ty - 1f * invScale, lcPillTextPaint)
             }
         }
     }

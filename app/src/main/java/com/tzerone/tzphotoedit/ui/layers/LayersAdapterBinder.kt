@@ -14,6 +14,7 @@ import com.tzerone.tzphotoedit.engine.MultiSelectAndArtboardMath.GroupTreePos
 import com.tzerone.tzphotoedit.engine.LayerDrawerNode
 import com.tzerone.tzphotoedit.model.LayerContainerKind
 import com.tzerone.tzphotoedit.model.ProjectState
+import com.tzerone.tzphotoedit.model.ShapeLayer
 import com.tzerone.tzphotoedit.model.TextLayer
 
 internal fun LayersDrawerController.applySelectionPayloadImpl(holder: LayersDrawerController.LayerViewHolder, node: LayerDrawerNode) {
@@ -652,15 +653,30 @@ internal fun LayersDrawerController.bindLayerRowImpl(
                                 val cloneId = allocateUniqueId("copy", existingIds, System.currentTimeMillis())
                                 createdCloneId = cloneId
                                 val ws = MultiSelectAndArtboardMath.computeWorkspaceBounds(p)
-                                val clone = LayerCopyHelper.duplicateAsUnlocked(
-                                    source = freshSrc,
-                                    newId = cloneId,
-                                    offsetX = 32f,
-                                    offsetY = 32f,
-                                    maxCenterX = ws.right,
-                                    maxCenterY = ws.bottom
-                                )
-                                p.copy(layers = p.layers + clone)
+                                if (freshSrc is ShapeLayer && isMirrorEnabled()) {
+                                    val (nextProj, pairCloneId) = com.tzerone.tzphotoedit.engine.MirrorAndVectorPaintEngine.duplicateWithMirrorPair(
+                                        project = p,
+                                        source = freshSrc,
+                                        newId = cloneId,
+                                        offsetX = 32f,
+                                        offsetY = 32f,
+                                        mirrorAxisX = getMirrorAxisX(),
+                                        maxCenterX = ws.right,
+                                        maxCenterY = ws.bottom
+                                    )
+                                    createdCloneId = pairCloneId
+                                    nextProj
+                                } else {
+                                    val clone = LayerCopyHelper.duplicateAsUnlocked(
+                                        source = freshSrc,
+                                        newId = cloneId,
+                                        offsetX = 32f,
+                                        offsetY = 32f,
+                                        maxCenterX = ws.right,
+                                        maxCenterY = ws.bottom
+                                    )
+                                    p.copy(layers = p.layers + clone)
+                                }
                             }
                             createdCloneId?.let { cid ->
                                 onSelectLayer(cid)

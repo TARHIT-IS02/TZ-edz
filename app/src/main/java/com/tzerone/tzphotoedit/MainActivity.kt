@@ -462,7 +462,12 @@ class MainActivity : AppCompatActivity() {
             onEnterLayerGroup = { gid ->
                 binding.canvasStage.activeEnteredGroupId = gid
             },
-            getSelectedGroupLayerIds = { selectedLayerIds }
+            getSelectedGroupLayerIds = { selectedLayerIds },
+            isMirrorEnabled = { binding.canvasStage.mirrorEnabled },
+            getMirrorAxisX = {
+                val ab = project.activeArtboard()
+                if (binding.canvasStage.mirrorAxisInitialized) binding.canvasStage.mirrorAxisX else ab.x + ab.width * 0.5f
+            }
         ).also { controller ->
             controller.onDrawerVisibilityChanged = { syncLayersButtonUi() }
             controller.setMarkToSelectEnabled(AppSettingsStore.get(this).markToSelectEnabled)
@@ -480,9 +485,21 @@ class MainActivity : AppCompatActivity() {
             },
             updateProjectLive = { updated -> applyProjectLive(updated) },
             updateSelectedLayerLive = { updatedLayer ->
-                applyProjectLive(
-                    project.copy(layers = project.layers.map { if (it.id == updatedLayer.id) updatedLayer else it })
-                )
+                var nextProj = project.copy(layers = project.layers.map { if (it.id == updatedLayer.id) updatedLayer else it })
+                if (updatedLayer is ShapeLayer && binding.canvasStage.mirrorEnabled) {
+                    val ab = nextProj.activeArtboard()
+                    val axisX = if (binding.canvasStage.mirrorAxisInitialized) {
+                        binding.canvasStage.mirrorAxisX
+                    } else {
+                        ab.x + ab.width * 0.5f
+                    }
+                    nextProj = com.tzerone.tzphotoedit.engine.MirrorAndVectorPaintEngine.syncMirrorTransform(
+                        project = nextProj,
+                        updatedLayer = updatedLayer,
+                        mirrorAxisX = axisX
+                    )
+                }
+                applyProjectLive(nextProj)
             },
             addLayer = { layer -> addLayer(layer) },
             onPickBgImage = { pickBgImageLauncher.launch(Unit) },

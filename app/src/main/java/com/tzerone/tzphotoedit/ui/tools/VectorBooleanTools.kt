@@ -167,7 +167,7 @@ internal fun ToolPanelHost.populateVectorBooleanAndArtboardTool(
                                     shape = createdShape,
                                     axisX = axisX,
                                     mergeCenter = false,
-                                    preferredGroupId = canvasStage.mirrorGroupId,
+                                    preferredGroupId = null,
                                     autoGroup = true
                                 )
                                 if (mirrored != null) {

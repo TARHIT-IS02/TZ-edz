@@ -111,3 +111,46 @@
   - **`VectorBooleanEngine.kt`**:
     - Preserved true no-color stroke state (`Color.TRANSPARENT`, `0f`) for open slicing lines instead of substituting hidden fill colors.
     - Preserved original `joinStyle`/`capStyle` (defaulting to sharp `MITER`/`BUTT`) on committed visible trimmed lines, and excluded leftover invisible no-color guides on commit.
+
+## Mirror Tool Pro Live Sync Upgrade (v12)
+- **Full Real-Time Property & Effect Mirroring (`MirrorAndVectorPaintEngine.kt`, `MainActivity.kt`)**:
+  - Upgraded `syncMirrorTransform(...)` to mirror ALL `ShapeLayer` properties and effects bidirectionally when Mirror is enabled: `blendMode`, `textureUri`/scale/offset/rotation/opacity/tile/fit/`textureFlipX` (flipped)/flipY/brightness/contrast/saturation/blendMode, `materialEnabled`, `stroke`, `shadow` (mirrored `offsetX`), `innerShadow` (mirrored `offsetX`), `emboss`, `threeD`, `threeDShadow`, `shining`, `glow`, `relight`, `rimLight`, `colorGrading`, `maskEnabled`/`maskInvert`/`maskPoints`/`shapeMask`, `boxPadding`, `perspectiveEnabled`/`perspectivePoints`, `gradientCrop`, `reflection`, `realisticShadow`, `radialRepeat`, `fillType`, `colorEnabled`, `color`, `fillOpacity`, `gradient`, `cornerRadius`/`cornerRadii`/`cornerEnabled`/`cornerLocked`, and `customVectorPath`.
+  - Wired `syncMirrorTransform(...)` into `MainActivity.kt` `updateSelectedLayerLive` so every tool panel edit mirrors live to the partner strictly when `mirrorEnabled == true` (and never when disabled).
+- **Mirror-Linked Copy / Duplicate (Own Dedicated Group Per Pair)**:
+  - Added `MirrorAndVectorPaintEngine.duplicateWithMirrorPair(...)`.
+  - Wired into `MainActivityLayerActions.kt` (`duplicateSelectedLayerImpl`, `duplicateMultiSelectedLayersImpl`), `LayersAdapterBinder.kt`, and `LayersFooterSetup.kt` so copying/duplicating either side while Mirror is enabled also copies its twin symmetrically into a **new dedicated single `"Mirror Group"`** (deduplicating pairs in multi-select).
+- **Mirror-Linked Delete + Empty Group Cleanup**:
+  - Upgraded `syncMirrorDelete(...)` and added `syncMirrorDeleteMultiple(...)` to atomically delete both sides and prune empty `"Mirror Group"` containers via `MultiSelectAndArtboardMath.pruneEmptyFolders`.
+  - Wired into `MainActivityLayerActions.kt` (`performDeleteLayerImpl`, `deleteMultiSelectedLayersImpl`) and `LayersBatchAndFolderActions.kt` (`confirmAndDeleteLayersImpl`), gated strictly on `mirrorEnabled == true`.
+- **One Single Group Per New Shape Pair**:
+  - Updated `MainActivityProjectAndShare.kt` (`openShapeFromPickerImpl`, `addLayerImpl`), `VectorBooleanTools.kt` (Shaper Tool), and `MirrorAndPaintTools.kt` ("Mirror Selected Shape") to pass `preferredGroupId = null` so every newly created shape + its mirror gets its own individual collapsible `"Mirror Group"`.
+  - Added unit tests in `MirrorLiveSyncTest.kt` for full effect syncing, pair duplication into separate groups, and paired deletion with group pruning.
+
+## Edit Points / Direct Selection Live Corner Lag & Double-Tap Fix (v13)
+- **Eliminated Drag Lag, Shaking & Crash Risk (`StageOverlayToolTouch.kt`, `BezierEditTool.kt`, `StageOverlayRenderer.kt`, `SelectionAndHandleOverlays.kt`)**:
+  - Removed `onLiveCornerModeChanged` invocation from `ACTION_MOVE` (previously caused `rebuildShapeNodePills()` to call `removeAllViews()` and re-inflate all toolbar cards 60–120 times per second during corner drags).
+  - Guarded `onLiveCornerModeChanged` inside `BezierEditTool.kt` so pills only rebuild when `allCorners` or `selectedCornerIdx` actually changes, and throttled `onLiveCornerRadiusChanged` slider sync strictly to integer percentage changes.
+  - Enabled `RenderCacheManager.setInteractiveDrag(true)` during Live Corner drags and skipped redundant `onLayerTransform` updates when radius change is `< 0.15f px`.
+  - Replaced all per-frame `Paint`, `RectF`, and `String.format` allocations inside `SelectionAndHandleOverlays.kt` with cached reusable fields (`lcArcPaint`, `lcPillTextPaint`, `lcPillBgPaint`, `lcPillBorderPaint`, `tempLcPillRect`) on `StageOverlayRenderer`.
+- **Clean Single-Corner Selection & Double-Tap Fix (`StageOverlayToolTouch.kt`)**:
+  - Removed the unwanted double-tap `0 px <-> maxR` jump/toggle.
+  - Single-tapping or double-tapping any corner widget cleanly selects just that single corner (`liveCornerAllMode = false`, `liveCornerSelectedIdx = tappedIdx`) without changing radius or switching modes.
+  - In single-corner mode, dragging any corner widget strictly isolates rounding to that corner and preserves every other corner's radius (never silently resetting previously rounded corners). Use the manual **All Corners** button (or tap empty space) to return to all-corners mode.
+
+## Edit Points Touch Priority & Clean Shape UI Upgrade (v14)
+- **Vertex / Main Point Touch Priority (`StageOverlayToolTouch.kt`)**:
+  - Reordered `handleShapeNodeTouch` so main anchor/vertex/handle hits (`hitTestNodeOrHandle` / 3D projected) are checked **first** before Live Corner rounding widgets.
+  - Tightened Live Corner hit radius (`minOf(hitThresh, 22f * uiInvScale)`) and nudged the offset slightly inward (`30f * uiInvScale`) so touching a main point never accidentally selects the corner-rounding circle.
+- **Clean Edit Points Panel (`BezierEditTool.kt`)**:
+  - Removed redundant `stroke width` slider and `Fill Color` section from Edit Points so users have a clutter-free panel focused strictly on point editing and `corner radius` (using the dedicated Stroke & Color tools for styling).
+- **Clean Shape Edit Fill Selector (`ShapeAndArrowTools.kt`)**:
+  - Replaced the inline Color/Gradient picker inside Shape Edit (`pick_shape`) with two clean dedicated pill buttons: **`No Color`** and **`Color`** (defaulting to white when restored from transparent), keeping the standalone Color & Gradient tools completely untouched.
+
+## Symmetrical Color Swatches, Paint Tool Cleanup & Gradient Presets Order (v15)
+- **Symmetrical Edge-to-Edge 7-Swatch Shades / Tints / Tones Rows (`ColorGradientSectionBuilders.kt`, `FillSheetTool.kt`)**:
+  - Upgraded all 3 Shades/Tints/Tones swatch rows from fixed `dp(34) x dp(30)` tiles to equal-weight responsive tiles (`LinearLayout.LayoutParams(0, dp(36), 1f)`) with zero outer margins on first/last swatches and uniform `dp(2)` inner gaps so all 7 swatches fill symmetrically edge-to-edge across every color system in the app.
+- **Removed Unnecessary `'Keep Selected'` Toggle (`MirrorAndPaintTools.kt`)**:
+  - Removed the redundant `Keep Selected` switch row from the Vector Paint tool panel for a cleaner, faster UI.
+- **Gradient Preset Templates Reorder & Cleanup (`AppDefaults.kt`)**:
+  - Removed the last 3 gradients (`#d1dce3 -> #7b888f` horizontal radial, `#203556 -> #131c2e` horizontal radial, and `Color.TRANSPARENT -> Color.BLACK`).
+  - Moved the two featured gradients before them to the very front across every gradient picker/color system in the app: **Ash / Light Gray** (`#d1dce3 -> #7b888f`) at index 0 and **Deep Blue / Dark Blue** (`#203556 -> #131c2e`) at index 1.

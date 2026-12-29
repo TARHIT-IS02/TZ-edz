@@ -243,23 +243,34 @@ internal fun ToolPanelHost.buildShapeEditPointsToolUi(body: LinearLayout, sel: C
             initRadii[0]
         }
         cornerRoundSliderVal = ((initRefR / initMaxR) * 100f).toInt().coerceIn(0, 100)
+        var lastModeAll = canvasStage.liveCornerAllMode
+        var lastModeIdx = canvasStage.liveCornerSelectedIdx
         canvasStage.onLiveCornerRadiusChanged = { pct ->
-            left.post {
-                if (left.isAttachedToWindow) {
-                    cornerRoundSliderVal = pct
-                    cornerSliderRef?.setValue(pct)
+            if (pct != cornerRoundSliderVal) {
+                cornerRoundSliderVal = pct
+                left.post {
+                    if (left.isAttachedToWindow) {
+                        cornerSliderRef?.setValue(pct)
+                    }
                 }
             }
         }
-        canvasStage.onLiveCornerModeChanged = { _, _, radiusPx ->
+        canvasStage.onLiveCornerModeChanged = { allCorners, selectedCornerIdx, radiusPx ->
+            val modeChanged = (allCorners != lastModeAll || selectedCornerIdx != lastModeIdx)
+            lastModeAll = allCorners
+            lastModeIdx = selectedCornerIdx
             left.post {
                 if (left.isAttachedToWindow) {
                     val curL = getSelectedLayer() as? ShapeLayer ?: shape
                     val maxR = (minOf(curL.width, curL.height) * 0.5f).coerceAtLeast(1f)
                     val pct = ((radiusPx / maxR) * 100f).toInt().coerceIn(0, 100)
-                    cornerRoundSliderVal = pct
-                    cornerSliderRef?.setValue(pct)
-                    rebuildShapeNodePills()
+                    if (pct != cornerRoundSliderVal) {
+                        cornerRoundSliderVal = pct
+                        cornerSliderRef?.setValue(pct)
+                    }
+                    if (modeChanged) {
+                        rebuildShapeNodePills()
+                    }
                 }
             }
         }
@@ -507,52 +518,7 @@ internal fun ToolPanelHost.buildShapeEditPointsToolUi(body: LinearLayout, sel: C
         }
         cornerSliderRef = cornerSliderCtrl
 
-        addTzPhotoEditSlider(
-            left,
-            "stroke width",
-            0,
-            150,
-            if (shape.stroke.enabled) shape.stroke.width.roundToInt().coerceIn(0, 150) else 0,
-            { "${it}px" }
-        ) { v ->
-            (getSelectedLayer() as? ShapeLayer)?.let { cur ->
-                updateSelectedLayerLive(cur.copy(stroke = cur.stroke.copy(enabled = v > 0, width = v.toFloat())))
-            }
-        }
-        addUnifiedColorSection(
-            parent = left,
-            sectionKey = "shape_edit_points_fill",
-            showEnableToggle = false,
-            title = "Fill Color",
-            supportsGradient = true,
-            initialGradientMode = shape.effectiveFillType() == FillType.GRADIENT,
-            currentColor = { (getSelectedLayer() as? ShapeLayer)?.effectiveFillColor() ?: shape.effectiveFillColor() },
-            currentGradient = { (getSelectedLayer() as? ShapeLayer)?.gradient ?: shape.gradient },
-            onPickColor = { c ->
-                (getSelectedLayer() as? ShapeLayer)?.let { cur ->
-                    updateSelectedLayerLive(
-                        cur.copy(
-                            colorEnabled = true,
-                            fillType = FillType.COLOR,
-                            color = c,
-                            fillOpacity = if (cur.fillOpacity <= 0) 100 else cur.fillOpacity
-                        )
-                    )
-                }
-            },
-            onPickGradient = { g ->
-                (getSelectedLayer() as? ShapeLayer)?.let { cur ->
-                    updateSelectedLayerLive(
-                        cur.copy(
-                            colorEnabled = true,
-                            fillType = FillType.GRADIENT,
-                            gradient = g,
-                            fillOpacity = if (cur.fillOpacity <= 0) 100 else cur.fillOpacity
-                        )
-                    )
-                }
-            }
-        )
+        // Stroke and Fill Color are handled by their dedicated Stroke / Color tools.
     }
     return true
 }

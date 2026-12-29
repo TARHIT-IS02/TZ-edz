@@ -50,10 +50,21 @@ internal fun LayersDrawerController.confirmAndDeleteLayersImpl(targetIds: Set<St
 
     val performDelete = {
         val prevSelected = getSelectedId()
+        val mirrorOn = isMirrorEnabled()
+        if (mirrorOn) {
+            for (id in targetIds) {
+                com.tzerone.tzphotoedit.engine.MirrorAndVectorPaintEngine.findMirrorPartner(proj, id)
+                    ?.let { deleteSet.add(it.id) }
+            }
+        }
         onMutateProject { p ->
-            MultiSelectAndArtboardMath.pruneEmptyFolders(
-                p.copy(layers = p.layers.filterNot { it.id in deleteSet })
-            )
+            if (mirrorOn) {
+                com.tzerone.tzphotoedit.engine.MirrorAndVectorPaintEngine.syncMirrorDeleteMultiple(p, deleteSet)
+            } else {
+                MultiSelectAndArtboardMath.pruneEmptyFolders(
+                    p.copy(layers = p.layers.filterNot { it.id in deleteSet })
+                )
+            }
         }
         checkedIds.removeAll(deleteSet)
         if (prevSelected != null && prevSelected in deleteSet) {

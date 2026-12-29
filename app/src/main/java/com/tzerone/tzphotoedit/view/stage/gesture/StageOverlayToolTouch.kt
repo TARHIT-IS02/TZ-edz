@@ -829,13 +829,34 @@ internal fun CanvasStageView.handleShapeNodeTouchImpl(event: MotionEvent, sel: S
                 return
             }
             curvatureDragMoved = false
-            // Check Adobe Illustrator-style Live Corner widgets across ALL sharp corners first (skip in Curvature mode)
+            // Prioritize main anchor / vertex / control-handle hits FIRST so corner rounding widgets
+            // never steal touches meant for the main shape points.
+            val hit = try {
+                if (matVals3D != null) {
+                    hitTestShapeNodeProjected3D(sel, matVals3D, subpaths, planeX, planeY, hitThresh)
+                } else {
+                    com.tzerone.tzphotoedit.engine.VectorPathNodeEditor.hitTestNodeOrHandle(
+                        safeW, safeH, subpaths, sx, sy, hitThresh
+                    )
+                }
+            } catch (_: Throwable) {
+                null
+            }
+            if (hit != null) {
+                activeShapeSubpathIdx = hit.subpathIdx
+                activeVertexIndex = hit.nodeIdx
+                activeBezierPart = hit.part
+                onShapeNodeSelectionChanged?.invoke(hit.subpathIdx, hit.nodeIdx)
+                invalidate()
+                return
+            }
+            // Check Adobe Illustrator-style Live Corner widgets only when no main vertex/handle was hit
             val allLc = if (bezierActionMode == 3) emptyList() else com.tzerone.tzphotoedit.engine.VectorPathNodeEditor.computeAllLiveCornerWidgets(
                 shape = sel,
-                minOffsetPx = 28f * uiInvScale
+                minOffsetPx = 30f * uiInvScale
             )
             if (allLc.isNotEmpty()) {
-                val touchR = maxOf(hitThresh * 1.25f, 28f * uiInvScale)
+                val touchR = minOf(hitThresh, 22f * uiInvScale)
                 val lcHit = allLc.minByOrNull {
                     kotlin.math.hypot(sx * safeW - it.handleX, sy * safeH - it.handleY)
                 }?.takeIf {
@@ -865,24 +886,7 @@ internal fun CanvasStageView.handleShapeNodeTouchImpl(event: MotionEvent, sel: S
                     return
                 }
             }
-            val hit = try {
-                if (matVals3D != null) {
-                    hitTestShapeNodeProjected3D(sel, matVals3D, subpaths, planeX, planeY, hitThresh)
-                } else {
-                    com.tzerone.tzphotoedit.engine.VectorPathNodeEditor.hitTestNodeOrHandle(
-                        safeW, safeH, subpaths, sx, sy, hitThresh
-                    )
-                }
-            } catch (_: Throwable) {
-                null
-            }
-            if (hit != null) {
-                activeShapeSubpathIdx = hit.subpathIdx
-                activeVertexIndex = hit.nodeIdx
-                activeBezierPart = hit.part
-                onShapeNodeSelectionChanged?.invoke(hit.subpathIdx, hit.nodeIdx)
-                invalidate()
-            } else if (bezierActionMode == 0 || bezierActionMode == 3) {
+            if (bezierActionMode == 0 || bezierActionMode == 3) {
                 val segHit = try {
                     if (matVals3D != null) {
                         hitTestShapeSegmentProjected3D(sel, matVals3D, subpaths, planeX, planeY, hitThresh)
@@ -988,7 +992,9 @@ internal fun CanvasStageView.handleShapeNodeTouchImpl(event: MotionEvent, sel: S
                 return
             }
             if (activeBezierPart == 4) {
-                if (!bezierSnapshotSent) {
+                val firstDragFrame = !bezierSnapshotSent
+                if (firstDragFrame) {
+                    RenderCacheManager.setInteractiveDrag(true)
                     onBeforeTransform?.invoke()
                     bezierSnapshotSent = true
                 }
@@ -1000,13 +1006,25 @@ internal fun CanvasStageView.handleShapeNodeTouchImpl(event: MotionEvent, sel: S
                 val proj = dxPx * liveCornerBisectorX + dyPx * liveCornerBisectorY
                 val rawR = (proj - 12f * uiInvScale).coerceIn(0f, maxR)
                 val snappedR = if (rawR < 1.5f) 0f else if (rawR > maxR - 1.5f) maxR else rawR
-                liveCornerDragRadiusPx = snappedR
-                liveCornerDragAtMax = snappedR >= maxR - 0.5f
+                val prevR = liveCornerDragRadiusPx
+                val prevPct = ((prevR / maxR) * 100f).toInt().coerceIn(0, 100)
+                val uniformPct = ((snappedR / maxR) * 100f).toInt().coerceIn(0, 100)
                 liveCornerDragTipX = sx * safeW
                 liveCornerDragTipY = sy * safeH
+
+                if (!firstDragFrame && kotlin.math.abs(snappedR - prevR) < 0.15f) {
+                    invalidate()
+                    return
+                }
+                liveCornerDragRadiusPx = snappedR
+                liveCornerDragAtMax = snappedR >= maxR - 0.5f
                 liveCornerDragFraction = (snappedR / maxR).coerceIn(0f, 1f)
 
-                val roundSingle = !liveCornerAllMode && liveCornerSelectedIdx == liveCornerDragCornerIdx
+                // In single-corner mode, ALWAYS isolate edits to the dragged corner so other rounded corners stay intact.
+                val roundSingle = !liveCornerAllMode
+                if (roundSingle && liveCornerSelectedIdx != liveCornerDragCornerIdx) {
+                    liveCornerSelectedIdx = liveCornerDragCornerIdx
+                }
                 val nextRadii = if (roundSingle) {
                     liveCornerDragStartRadii.copyOf().also { arr ->
                         arr[liveCornerDragCornerIdx.coerceIn(0, 3)] = snappedR
@@ -1014,7 +1032,6 @@ internal fun CanvasStageView.handleShapeNodeTouchImpl(event: MotionEvent, sel: S
                 } else {
                     floatArrayOf(snappedR, snappedR, snappedR, snappedR)
                 }
-                val uniformPct = ((snappedR / maxR) * 100f).toInt().coerceIn(0, 100)
                 onLayerTransform?.invoke(
                     sel.copy(
                         cornerRadii = nextRadii.toList(),
@@ -1022,8 +1039,10 @@ internal fun CanvasStageView.handleShapeNodeTouchImpl(event: MotionEvent, sel: S
                         cornerLocked = !roundSingle
                     )
                 )
-                onLiveCornerRadiusChanged?.invoke(uniformPct)
-                onLiveCornerModeChanged?.invoke(liveCornerAllMode, liveCornerSelectedIdx, snappedR)
+                // Only push slider updates when the integer percentage changes — never rebuild tool pills during drag!
+                if (firstDragFrame || uniformPct != prevPct) {
+                    onLiveCornerRadiusChanged?.invoke(uniformPct)
+                }
                 invalidate()
                 return
             }
@@ -1074,43 +1093,16 @@ internal fun CanvasStageView.handleShapeNodeTouchImpl(event: MotionEvent, sel: S
             RenderCacheManager.setInteractiveDrag(false)
             onActiveSnapGuidesChanged?.invoke(null, null)
             if (activeBezierPart == 4 && !liveCornerWidgetMoved) {
-                val nowMs = android.os.SystemClock.uptimeMillis()
-                val tappedIdx = liveCornerDragCornerIdx
-                val isDoubleTap = (tappedIdx == liveCornerLastTapIdx && (nowMs - liveCornerLastTapTimeMs) < 340L)
-                liveCornerLastTapTimeMs = nowMs
-                liveCornerLastTapIdx = tappedIdx
-                if (isDoubleTap) {
-                    val curLayer = project.layers.firstOrNull { it.id == sel.id } as? ShapeLayer ?: sel
-                    val maxR = liveCornerDragMaxPx.coerceAtLeast(1f)
-                    val effRadii = com.tzerone.tzphotoedit.engine.ShapeCornerRadiusEngine.resolveEffectiveRadii(curLayer)
-                    val targetR = if (effRadii[tappedIdx.coerceIn(0, 3)] > maxR * 0.5f) 0f else maxR
-                    val nextRadii = if (!liveCornerAllMode && liveCornerSelectedIdx == tappedIdx) {
-                        effRadii.copyOf().also { it[tappedIdx.coerceIn(0, 3)] = targetR }
-                    } else {
-                        floatArrayOf(targetR, targetR, targetR, targetR)
-                    }
-                    onBeforeTransform?.invoke()
-                    onLayerTransform?.invoke(
-                        curLayer.copy(
-                            cornerRadii = nextRadii.toList(),
-                            cornerRadius = ((targetR / maxR) * 100f).toInt().coerceIn(0, 100)
-                        )
-                    )
-                    onLiveCornerRadiusChanged?.invoke(((targetR / maxR) * 100f).toInt().coerceIn(0, 100))
-                    onTransformEnd?.invoke()
-                } else {
-                    // Single tap selects/toggles that individual corner (exact Adobe Illustrator behavior)
-                    if (!liveCornerAllMode && liveCornerSelectedIdx == tappedIdx) {
-                        liveCornerAllMode = true
-                        liveCornerSelectedIdx = -1
-                    } else {
-                        liveCornerAllMode = false
-                        liveCornerSelectedIdx = tappedIdx
-                    }
-                    val curRadii = com.tzerone.tzphotoedit.engine.ShapeCornerRadiusEngine.resolveEffectiveRadii(sel)
-                    val showR = if (liveCornerSelectedIdx in 0..3) curRadii[liveCornerSelectedIdx] else curRadii[0]
-                    onLiveCornerModeChanged?.invoke(liveCornerAllMode, liveCornerSelectedIdx, showR)
-                }
+                val tappedIdx = liveCornerDragCornerIdx.coerceIn(0, 3)
+                // Single tap or double tap cleanly selects just this individual corner point
+                // without jumping radius to 0/max or unexpectedly switching tools/modes.
+                // Use the "All Corners" toolbar button (or tap empty space) to return to All Corners mode.
+                liveCornerAllMode = false
+                liveCornerSelectedIdx = tappedIdx
+                val curLayer = project.layers.firstOrNull { it.id == sel.id } as? ShapeLayer ?: sel
+                val curRadii = com.tzerone.tzphotoedit.engine.ShapeCornerRadiusEngine.resolveEffectiveRadii(curLayer)
+                val showR = curRadii[tappedIdx]
+                onLiveCornerModeChanged?.invoke(false, tappedIdx, showR)
             }
             liveCornerActiveDrag = false
             liveCornerWidgetMoved = false

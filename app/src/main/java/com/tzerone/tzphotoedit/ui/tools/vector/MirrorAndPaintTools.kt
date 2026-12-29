@@ -132,7 +132,7 @@ internal fun ToolPanelHost.populateMirrorTool(
                         shape = liveShape,
                         axisX = axisX,
                         mergeCenter = false,
-                        preferredGroupId = canvasStage.mirrorGroupId,
+                        preferredGroupId = null,
                         autoGroup = true
                     )
                     if (res != null) {
@@ -657,34 +657,7 @@ private fun ToolPanelHost.buildVectorDrawToolUi(
             syncSmoothingChips(canvasStage.vectorPaintSmoothing)
             left.addView(fidelityHintRow)
 
-            val keepSelectedRow = LinearLayout(context).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(10), dp(6), dp(10), dp(6))
-                background = GradientDrawable().apply {
-                    setColor(cardBgCol)
-                    cornerRadius = dp(9).toFloat()
-                    setStroke(dp(1), borderCol)
-                }
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { topMargin = dp(2); bottomMargin = dp(6) }
-            }
-            keepSelectedRow.addView(TextView(context).apply {
-                text = "Keep Selected"
-                textSize = 12f
-                typeface = Typeface.DEFAULT_BOLD
-                setTextColor(txtPri)
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            })
-            keepSelectedRow.addView(SwitchCompat(context).apply {
-                isChecked = canvasStage.vectorPaintKeepSelected
-                setOnCheckedChangeListener { _, checked ->
-                    canvasStage.vectorPaintKeepSelected = checked
-                }
-            })
-            left.addView(keepSelectedRow)
+
         }
         hardnessCtrl = addTzPhotoEditSlider(
             parent = left,

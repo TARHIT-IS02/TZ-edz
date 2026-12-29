@@ -35,6 +35,25 @@ object AppDefaults {
     ).map { Color.parseColor(it) }
 
     val defaultGradients: List<GradientFill> = listOf(
+        // Featured front gradients: Ash/Light Gray first, Deep Blue second (last 3 legacy gradients removed)
+        GradientFill(
+            type = GradientDirection.RADIAL,
+            angle = 0f,
+            stops = listOf(GradientStop(0f, Color.parseColor("#d1dce3")), GradientStop(1f, Color.parseColor("#7b888f"))),
+            startX = 0.5f,
+            startY = 0.5f,
+            endX = 0.95999998f,
+            endY = 0.95999998f
+        ),
+        GradientFill(
+            type = GradientDirection.RADIAL,
+            angle = 0f,
+            stops = listOf(GradientStop(0f, Color.parseColor("#203556")), GradientStop(1f, Color.parseColor("#131c2e"))),
+            startX = 0.5f,
+            startY = 0.5f,
+            endX = 0.95999998f,
+            endY = 0.95999998f
+        ),
         GradientFill(GradientDirection.LINEAR_V, 180f, listOf(GradientStop(0f, Color.BLACK), GradientStop(1f, Color.WHITE))),
         GradientFill(GradientDirection.LINEAR_H, 90f, listOf(GradientStop(0f, Color.BLACK), GradientStop(1f, Color.WHITE))),
         GradientFill(GradientDirection.LINEAR_V, 180f, listOf(GradientStop(0f, Color.parseColor("#99daff")), GradientStop(1f, Color.parseColor("#008080")))),
@@ -49,53 +68,7 @@ object AppDefaults {
         GradientFill(GradientDirection.RADIAL, 0f, listOf(GradientStop(0f, Color.parseColor("#800080")), GradientStop(1f, Color.BLACK))),
         GradientFill(GradientDirection.RADIAL, 0f, listOf(GradientStop(0f, Color.parseColor("#f0f0f0")), GradientStop(1f, Color.parseColor("#cfcfcf")))),
         GradientFill(GradientDirection.RADIAL, 0f, listOf(GradientStop(0f, Color.parseColor("#fba939")), GradientStop(1f, Color.parseColor("#ba2b60")))),
-        GradientFill(GradientDirection.RADIAL, 0f, listOf(GradientStop(0f, Color.parseColor("#239eca")), GradientStop(1f, Color.parseColor("#036082")))),
-        // Added from tz_gradients_blue.json & tz_gradients_gray.json
-        GradientFill(
-            type = GradientDirection.RADIAL,
-            angle = 0f,
-            stops = listOf(GradientStop(0f, Color.parseColor("#203556")), GradientStop(1f, Color.parseColor("#131c2e"))),
-            startX = 0.5f,
-            startY = 0.5f,
-            endX = 0.95999998f,
-            endY = 0.95999998f
-        ),
-        GradientFill(
-            type = GradientDirection.RADIAL,
-            angle = 0f,
-            stops = listOf(GradientStop(0f, Color.parseColor("#d1dce3")), GradientStop(1f, Color.parseColor("#7b888f"))),
-            startX = 0.5f,
-            startY = 0.5f,
-            endX = 0.95999998f,
-            endY = 0.95999998f
-        ),
-        GradientFill(
-            type = GradientDirection.RADIAL,
-            angle = 0f,
-            stops = listOf(GradientStop(0f, Color.parseColor("#d1dce3")), GradientStop(1f, Color.parseColor("#7b888f"))),
-            startX = 0.5f,
-            startY = 0.5f,
-            endX = 1f,
-            endY = 0.5f
-        ),
-        GradientFill(
-            type = GradientDirection.RADIAL,
-            angle = 0f,
-            stops = listOf(GradientStop(0f, Color.parseColor("#203556")), GradientStop(1f, Color.parseColor("#131c2e"))),
-            startX = 0.5f,
-            startY = 0.5f,
-            endX = 1f,
-            endY = 0.5f
-        ),
-        GradientFill(
-            type = GradientDirection.LINEAR_V,
-            angle = 180f,
-            stops = listOf(GradientStop(0f, Color.TRANSPARENT), GradientStop(1f, Color.BLACK)),
-            startX = 0.5f,
-            startY = 0f,
-            endX = 0.5f,
-            endY = 1f
-        )
+        GradientFill(GradientDirection.RADIAL, 0f, listOf(GradientStop(0f, Color.parseColor("#239eca")), GradientStop(1f, Color.parseColor("#036082"))))
     )
 
     val defaultBgPresets: List<SavedBackgroundPreset> by lazy {

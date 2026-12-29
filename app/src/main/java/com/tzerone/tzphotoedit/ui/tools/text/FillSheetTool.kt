@@ -591,12 +591,12 @@ internal fun ToolPanelHost.openFillSheet(body: LinearLayout, isBackground: Boole
                 else -> Color.rgb(128, 128, 128)
             }
             toneSwatchRow.removeAllViews()
-            for (ratio in steps) {
+            for ((idx, ratio) in steps.withIndex()) {
                 val c = blendRgb(baseColor, targetColor, ratio)
                 val isSel = c == activeCol
                 toneSwatchRow.addView(View(context).apply {
-                    layoutParams = LinearLayout.LayoutParams(dp(34), dp(30)).apply {
-                        setMargins(dp(3), dp(1), dp(3), dp(1))
+                    layoutParams = LinearLayout.LayoutParams(0, dp(36), 1f).apply {
+                        setMargins(if (idx == 0) 0 else dp(2), dp(1), if (idx == steps.lastIndex) 0 else dp(2), dp(1))
                     }
                     background = GradientDrawable().apply {
                         cornerRadius = dp(8).toFloat()

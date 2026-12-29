@@ -153,7 +153,7 @@ internal fun MainActivity.openShapeCreatorImpl() {
             shape = shapeLayer,
             axisX = axisX,
             mergeCenter = false,
-            preferredGroupId = binding.canvasStage.mirrorGroupId,
+            preferredGroupId = null,
             autoGroup = true
         )
         if (mirrored != null) {
@@ -194,7 +194,11 @@ internal fun MainActivity.addLayerImpl(layer: CanvasLayer) {
     }
     history.push(project)
     project = project.copy(layers = project.layers + layer)
-    if (layer is ShapeLayer && !layer.name.contains("(Mirror") && binding.canvasStage.mirrorEnabled) {
+    if (layer is ShapeLayer &&
+        !layer.id.endsWith(com.tzerone.tzphotoedit.engine.MirrorAndVectorPaintEngine.MIRROR_ID_SUFFIX) &&
+        !layer.name.contains("(Mirror") &&
+        binding.canvasStage.mirrorEnabled
+    ) {
         val ab = project.activeArtboard()
         val axisX = if (binding.canvasStage.mirrorAxisInitialized) binding.canvasStage.mirrorAxisX else ab.x + ab.width * 0.5f
         val mirrored = com.tzerone.tzphotoedit.engine.MirrorAndVectorPaintEngine.mirrorShapeAcrossAxis(
@@ -203,7 +207,7 @@ internal fun MainActivity.addLayerImpl(layer: CanvasLayer) {
             shape = layer,
             axisX = axisX,
             mergeCenter = false,
-            preferredGroupId = binding.canvasStage.mirrorGroupId,
+            preferredGroupId = null,
             autoGroup = true
         )
         if (mirrored != null) {
