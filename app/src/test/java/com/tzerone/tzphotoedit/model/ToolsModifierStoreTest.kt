@@ -25,7 +25,7 @@ class ToolsModifierStoreTest {
                 "stroke", "shadow", "Realistic Shadow", "inner shadow", "emboss", "reflection",
                 "shining", "glow", "relight", "blend",
                 "mask", "perspective", "3d rotate", "3d text", "3d shadow",
-                "pathfinder", "shape builder", "split grid", "Mirror Tool", "logo grid", "path", "to shape", "to image"
+                "pathfinder", "shape builder", "blend tool", "split grid", "Mirror Tool", "logo grid", "path", "to shape", "to image"
             ),
             ToolsModifierStore.defaultToolsFor(ToolArea.TEXT_SELECTED).map { it.label }
         )
@@ -60,7 +60,7 @@ class ToolsModifierStoreTest {
                 "to front", "to back", "layer up", "layer down",
                 "position", "relative position", "relative size", "fit size", "rotate", "padding", "radius",
                 "color", "eyedropper", "color palette", "texture", "stroke", "Grad Crop", "opacity",
-                "pathfinder", "shape builder", "path", "rotate copy", "shaper", "split grid",
+                "pathfinder", "shape builder", "blend tool", "path", "rotate copy", "shaper", "split grid",
                 "blur", "shadow", "Realistic Shadow", "inner shadow", "emboss", "reflection",
                 "shining", "glow", "relight", "rim light", "blend",
                 "mask", "perspective", "3d rotate", "3d shape", "3d shadow",
@@ -121,6 +121,7 @@ class ToolsModifierStoreTest {
         assertEquals(relSizeIdx + 3, shapesLabels.indexOf("padding"))
         assertEquals(relSizeIdx + 4, shapesLabels.indexOf("radius"))
         assertEquals(shapesLabels.indexOf("pathfinder") + 1, shapesLabels.indexOf("shape builder"))
+        assertEquals(shapesLabels.indexOf("shape builder") + 1, shapesLabels.indexOf("blend tool"))
 
         // Text: size -> align -> style -> case -> spacing -> padding
         val sizeIdx = textLabels.indexOf("size")
@@ -238,17 +239,19 @@ class ToolsModifierStoreTest {
     fun images_excludePathfinderShapeBuilderAndShapeConversion_whileShapesAndTextSupportThem() {
         val imageTools = ToolsModifierStore.defaultToolsFor(ToolArea.IMAGE_SELECTED)
         assertEquals(listOf("img_reselect", "delete", "copy", "img_crop"), imageTools.take(4).map { it.id })
-        assertTrue(imageTools.none { it.id == "shape_boolean" || it.id == "shape_builder" || it.id == "to_shape" || it.id == "to_image" })
+        assertTrue(imageTools.none { it.id == "shape_boolean" || it.id == "shape_builder" || it.id == "shape_blend" || it.id == "to_shape" || it.id == "to_image" })
 
         val shapeTools = ToolsModifierStore.defaultToolsFor(ToolArea.SHAPES_SELECTED)
         assertEquals(listOf("shape_styles", "pick_shape", "shape_edit_points", "delete", "copy"), shapeTools.take(5).map { it.id })
         val sbIdx = shapeTools.indexOfFirst { it.id == "shape_builder" }
         assertTrue(sbIdx >= 0)
-        assertEquals("vector_path", shapeTools[sbIdx + 1].id)
-        assertEquals("rotate_copy", shapeTools[sbIdx + 2].id)
+        assertEquals("shape_blend", shapeTools[sbIdx + 1].id)
+        assertEquals("vector_path", shapeTools[sbIdx + 2].id)
+        assertEquals("rotate_copy", shapeTools[sbIdx + 3].id)
         assertTrue(shapeTools.any { it.id == "shape_shaper" })
         assertTrue(shapeTools.any { it.id == "shape_boolean" })
         assertTrue(shapeTools.any { it.id == "shape_builder" })
+        assertTrue(shapeTools.any { it.id == "shape_blend" })
 
         val textTools = ToolsModifierStore.defaultToolsFor(ToolArea.TEXT_SELECTED)
         assertEquals(
@@ -257,6 +260,7 @@ class ToolsModifierStoreTest {
         )
         assertTrue(textTools.any { it.id == "shape_boolean" })
         assertTrue(textTools.any { it.id == "shape_builder" })
+        assertTrue(textTools.any { it.id == "shape_blend" })
 
         assertTrue(com.tzerone.tzphotoedit.engine.VectorBooleanEngine.isBooleanSupported(ShapeLayer(id = "s", name = "S", x = 10f, y = 10f)))
         assertTrue(com.tzerone.tzphotoedit.engine.VectorBooleanEngine.isBooleanSupported(TextLayer(id = "t", name = "T", x = 10f, y = 10f, text = "Hi")))

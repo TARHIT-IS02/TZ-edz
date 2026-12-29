@@ -356,7 +356,7 @@ class BottomStripController(
                     callbacks.hideStylesPopup()
                     optionExpandController.openTool("shape_builder", "Shape Builder")
                 }
-                addStripAction(R.drawable.ic_blend_mode, "blend", toolKey = "shape_blend") {
+                addStripAction(R.drawable.ic_blend_mode, "blend tool", toolKey = "shape_blend") {
                     callbacks.hideStylesPopup()
                     optionExpandController.openTool("shape_blend", "Blend Tool")
                 }

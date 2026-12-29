@@ -47,3 +47,10 @@
 - **`BlendToolEngine.kt`**: Replaced non-null `gradient = null` assignments with `gradient = a.gradient` and replaced `textSize` with `fontSize` on `TextLayer`.
 - **`ShaperEngine.kt`**: Added `import com.tzerone.tzphotoedit.model.GradientFill` and replaced nullable `gradient = if (fillEnabledOverride == true) null else remembered.fillGradient` with `gradient = remembered.fillGradient ?: GradientFill()`.
 - **`StageOverlayToolTouch.kt`**: Defined `val uiInvScale = 1f / (baseScale * zoom).coerceAtLeast(0.05f)` in `handleShapeNodeTouch` so Live Corner hit-testing and drag scaling compile cleanly.
+
+## Build Fix Pass #2 (from TZ-edz-raw-log-#2.txt)
+- `:app:compileDebugKotlin`, `:app:compileDebugJavaWithJavac`, and `:app:compileDebugUnitTestKotlin` already passed (256/259 unit tests green).
+- Fixed all 3 remaining unit test failures in `ToolsModifierStoreTest.kt`:
+  - `ToolsModifierStore.kt`: Renamed `ToolEntry("shape_blend", "blend")` to `ToolEntry("shape_blend", "blend tool")` in both `ToolArea.TEXT_SELECTED` and `ToolArea.SHAPES_SELECTED` to eliminate the label collision with `layer_blend` (`"blend"`).
+  - `BottomStripController.kt`: Updated the hardcoded `"shape_blend"` fallback strip label from `"blend"` to `"blend tool"` for consistency.
+  - `ToolsModifierStoreTest.kt`: Updated canonical order expectations for `TEXT_SELECTED` and `SHAPES_SELECTED`, added ordering check for `shape_blend` right after `shape_builder`, verified `imageTools` excludes `shape_blend`, and shifted `vector_path` / `rotate_copy` index assertions by +1 (`sbIdx + 2`, `sbIdx + 3`).
