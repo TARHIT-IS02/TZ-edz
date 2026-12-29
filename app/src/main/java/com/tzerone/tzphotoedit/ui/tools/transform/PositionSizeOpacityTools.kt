@@ -230,6 +230,23 @@ internal fun ToolPanelHost.buildRelSizeToolUi(body: LinearLayout, sel: CanvasLay
         headerRow.addView(swRatio)
         left.addView(headerRow)
 
+        fun syncRelSizeSlidersFromLayer(layer: CanvasLayer) {
+            val curAb = getProject().activeArtboard()
+            val nextW = ((layer.width / curAb.width.coerceAtLeast(1)) * 100f).roundToInt().coerceIn(1, maxPct)
+            val nextH = ((layer.height / curAb.height.coerceAtLeast(1)) * 100f).roundToInt().coerceIn(1, maxPct)
+            wPct = nextW
+            hPct = nextH
+            if (layer.height > 0.01f) {
+                lockedAspect = (layer.width / layer.height.coerceAtLeast(0.01f)).coerceAtLeast(0.0001f)
+            }
+            syncing = true
+            wSeek.progress = (wPct - 1).coerceIn(0, maxPct - 1)
+            wValTv.text = "${wPct}%"
+            hSeek.progress = (hPct - 1).coerceIn(0, maxPct - 1)
+            hValTv.text = "${hPct}%"
+            syncing = false
+        }
+
         fun applyFromWidthPct(targetW: Int) {
             val cur = getTargetLayers().firstOrNull() ?: getSelectedLayer() ?: return
             val curAb = getProject().activeArtboard()
@@ -244,13 +261,14 @@ internal fun ToolPanelHost.buildRelSizeToolUi(body: LinearLayout, sel: CanvasLay
             )
             wPct = res.widthPct
             hPct = res.heightPct
-            syncing = true
-            wSeek.progress = wPct - 1
-            wValTv.text = "${wPct}%"
-            if (maintainRatio) {
-                hSeek.progress = hPct - 1
-                hValTv.text = "${hPct}%"
+            if (!maintainRatio && res.heightPx > 0.01f) {
+                lockedAspect = (res.widthPx / res.heightPx.coerceAtLeast(0.01f)).coerceAtLeast(0.0001f)
             }
+            syncing = true
+            wSeek.progress = (wPct - 1).coerceIn(0, maxPct - 1)
+            wValTv.text = "${wPct}%"
+            hSeek.progress = (hPct - 1).coerceIn(0, maxPct - 1)
+            hValTv.text = "${hPct}%"
             syncing = false
             applyResizeFromScale(res.widthPx, res.heightPx)
         }
@@ -269,13 +287,14 @@ internal fun ToolPanelHost.buildRelSizeToolUi(body: LinearLayout, sel: CanvasLay
             )
             wPct = res.widthPct
             hPct = res.heightPct
-            syncing = true
-            hSeek.progress = hPct - 1
-            hValTv.text = "${hPct}%"
-            if (maintainRatio) {
-                wSeek.progress = wPct - 1
-                wValTv.text = "${wPct}%"
+            if (!maintainRatio && res.heightPx > 0.01f) {
+                lockedAspect = (res.widthPx / res.heightPx.coerceAtLeast(0.01f)).coerceAtLeast(0.0001f)
             }
+            syncing = true
+            hSeek.progress = (hPct - 1).coerceIn(0, maxPct - 1)
+            hValTv.text = "${hPct}%"
+            wSeek.progress = (wPct - 1).coerceIn(0, maxPct - 1)
+            wValTv.text = "${wPct}%"
             syncing = false
             applyResizeFromScale(res.widthPx, res.heightPx)
         }
@@ -376,6 +395,13 @@ internal fun ToolPanelHost.buildRelSizeToolUi(body: LinearLayout, sel: CanvasLay
         buildCompactPctRow("height", hPct, ::applyFromHeightPct) { s, tv ->
             hSeek = s
             hValTv = tv
+        }
+
+        transformLiveSyncHook = { updated ->
+            val targetId = (getTargetLayers().firstOrNull() ?: getSelectedLayer())?.id
+            if (targetId == null || updated.id == targetId) {
+                syncRelSizeSlidersFromLayer(updated)
+            }
         }
     }
     return true

@@ -92,9 +92,7 @@ internal fun LayersDrawerController.setupLayerFooterListeners() {
                                     newId = cloneId,
                                     offsetX = 32f,
                                     offsetY = 32f,
-                                    mirrorAxisX = axisX,
-                                    maxCenterX = wsBounds.right,
-                                    maxCenterY = wsBounds.bottom
+                                    mirrorAxisX = axisX
                                 )
                                 existingIds.add("${pairCloneId}${com.tzerone.tzphotoedit.engine.MirrorAndVectorPaintEngine.MIRROR_ID_SUFFIX}")
                                 newSelectedIds.add(pairCloneId)
@@ -104,9 +102,7 @@ internal fun LayersDrawerController.setupLayerFooterListeners() {
                                     source = src,
                                     newId = cloneId,
                                     offsetX = 32f,
-                                    offsetY = 32f,
-                                    maxCenterX = wsBounds.right,
-                                    maxCenterY = wsBounds.bottom
+                                    offsetY = 32f
                                 )
                                 newSelectedIds.add(cloneId)
                                 cur = cur.copy(layers = cur.layers + clone)
@@ -121,9 +117,7 @@ internal fun LayersDrawerController.setupLayerFooterListeners() {
                                 source = src,
                                 newId = cloneId,
                                 offsetX = 32f,
-                                offsetY = 32f,
-                                maxCenterX = wsBounds.right,
-                                maxCenterY = wsBounds.bottom
+                                offsetY = 32f
                             )
                         }
                         proj.copy(layers = proj.layers + clones)
@@ -193,9 +187,14 @@ internal fun LayersDrawerController.setupLayerFooterListeners() {
                 val groupId = "grp_${System.currentTimeMillis()}_${copySeq.incrementAndGet()}"
                 val idsCopy = LinkedHashSet(targetIds)
                 onMutateProject { p ->
+                    val effectiveIds = if (isMirrorEnabled()) {
+                        com.tzerone.tzphotoedit.engine.MirrorAndVectorPaintEngine.expandWithMirrorPartners(p, idsCopy)
+                    } else {
+                        idsCopy
+                    }
                     MultiSelectAndArtboardMath.groupLayers(
                         project = p,
-                        layerIds = idsCopy,
+                        layerIds = effectiveIds,
                         groupId = groupId,
                         groupName = name,
                         parentGroupId = commonParentFolder,
@@ -238,7 +237,12 @@ internal fun LayersDrawerController.setupLayerFooterListeners() {
                             val groupId = "fld_${System.currentTimeMillis()}_${copySeq.incrementAndGet()}"
                             val idsCopy = LinkedHashSet(targetIds)
                             onMutateProject { p ->
-                                MultiSelectAndArtboardMath.groupLayers(p, idsCopy, groupId, name, kind = LayerContainerKind.FOLDER)
+                                val effectiveIds = if (isMirrorEnabled()) {
+                                    com.tzerone.tzphotoedit.engine.MirrorAndVectorPaintEngine.expandWithMirrorPartners(p, idsCopy)
+                                } else {
+                                    idsCopy
+                                }
+                                MultiSelectAndArtboardMath.groupLayers(p, effectiveIds, groupId, name, kind = LayerContainerKind.FOLDER)
                             }
                             if (multiSelectMode) {
                                 exitMultiSelectMode(refreshList = false)
@@ -256,7 +260,12 @@ internal fun LayersDrawerController.setupLayerFooterListeners() {
                             includeRoot = anyGrouped
                         ) { targetGroupId ->
                             onMutateProject { p ->
-                                MultiSelectAndArtboardMath.moveLayersToGroup(p, idsCopy, targetGroupId)
+                                val effectiveIds = if (isMirrorEnabled()) {
+                                    com.tzerone.tzphotoedit.engine.MirrorAndVectorPaintEngine.expandWithMirrorPartners(p, idsCopy)
+                                } else {
+                                    idsCopy
+                                }
+                                MultiSelectAndArtboardMath.moveLayersToGroup(p, effectiveIds, targetGroupId)
                             }
                             refresh()
                         }

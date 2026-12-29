@@ -50,6 +50,7 @@ internal interface ToolPanelHost {
     var retouchControlMode: String
     var drawEraserMode: Boolean
     var cutoutOpSyncHook: (() -> Unit)?
+    var transformLiveSyncHook: ((CanvasLayer) -> Unit)?
 
     fun getProject(): ProjectState
     fun getSelectedLayer(): CanvasLayer?

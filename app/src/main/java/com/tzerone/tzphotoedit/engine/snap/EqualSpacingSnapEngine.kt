@@ -144,9 +144,50 @@ object EqualSpacingSnapEngine {
                 }
             }
         }
+        // Cross-axis fallback: match a vertical pair's gap (e.g. 34px stacked gap) when placing horizontally beside a neighbor
+        if (xGapGuides == null && layerBounds.size >= 2) {
+            for (i in layerBounds.indices) {
+                val a = layerBounds[i]
+                for (j in layerBounds.indices) {
+                    if (i == j) continue
+                    val b = layerBounds[j]
+                    if (a.bottom >= b.top - 1f) continue
+                    if (perpendicularSpanGap(a.left, a.right, b.left, b.right) > maxCrossGap) continue
+                    val gapV = b.top - a.bottom
+                    if (gapV <= 2f) continue
+                    val gPx = gapV.roundToInt().coerceAtLeast(1)
+                    val cxRef = overlapMid(a.left, a.right, b.left, b.right)
+                    for (ref in layerBounds) {
+                        if (perpendicularSpanGap(mTop, mBot, ref.top, ref.bottom) > maxCrossGap) continue
+                        val cy = overlapMid(ref.top, ref.bottom, mTop, mBot)
+                        val rightTargetCx = ref.right + gapV + halfW
+                        val rightDist = abs(rawX - rightTargetCx)
+                        if (rightDist <= bestXDist) {
+                            bestXDist = rightDist
+                            bestTargetX = rightTargetCx
+                            xGapGuides = listOf(
+                                SmartSpacingGuide(false, a.bottom, b.top, cxRef, gPx),
+                                SmartSpacingGuide(true, ref.right, rightTargetCx - halfW, cy, gPx)
+                            )
+                        }
+                        val leftTargetCx = ref.left - gapV - halfW
+                        val leftDist = abs(rawX - leftTargetCx)
+                        if (leftDist <= bestXDist) {
+                            bestXDist = leftDist
+                            bestTargetX = leftTargetCx
+                            xGapGuides = listOf(
+                                SmartSpacingGuide(false, a.bottom, b.top, cxRef, gPx),
+                                SmartSpacingGuide(true, leftTargetCx + halfW, ref.left, cy, gPx)
+                            )
+                        }
+                    }
+                }
+            }
+        }
         if (xGapGuides == null && canvasWidth > 0f) {
-            // Margin fallback: match nearest horizontally aligned neighbor's canvas edge margin
+            // Margin fallback: match nearest horizontally aligned in-artboard neighbor's canvas edge margin
             for (a in layerBounds) {
+                if (a.left < 0f || a.right > canvasWidth) continue
                 if (perpendicularSpanGap(mTop, mBot, a.top, a.bottom) > maxCrossGap) continue
                 val leftMargin = a.left
                 if (leftMargin in 4f..(canvasWidth * 0.45f)) {
@@ -268,9 +309,50 @@ object EqualSpacingSnapEngine {
                 }
             }
         }
+        // Cross-axis fallback: match a horizontal pair's gap when placing vertically above/below a neighbor
+        if (yGapGuides == null && layerBounds.size >= 2) {
+            for (i in layerBounds.indices) {
+                val a = layerBounds[i]
+                for (j in layerBounds.indices) {
+                    if (i == j) continue
+                    val b = layerBounds[j]
+                    if (a.right >= b.left - 1f) continue
+                    if (perpendicularSpanGap(a.top, a.bottom, b.top, b.bottom) > maxCrossGap) continue
+                    val gapH = b.left - a.right
+                    if (gapH <= 2f) continue
+                    val gPx = gapH.roundToInt().coerceAtLeast(1)
+                    val cyRef = overlapMid(a.top, a.bottom, b.top, b.bottom)
+                    for (ref in layerBounds) {
+                        if (perpendicularSpanGap(mLeft, mRight, ref.left, ref.right) > maxCrossGap) continue
+                        val cx = overlapMid(ref.left, ref.right, mLeft, mRight)
+                        val botTargetCy = ref.bottom + gapH + halfH
+                        val botDist = abs(rawY - botTargetCy)
+                        if (botDist <= bestYDist) {
+                            bestYDist = botDist
+                            bestTargetY = botTargetCy
+                            yGapGuides = listOf(
+                                SmartSpacingGuide(true, a.right, b.left, cyRef, gPx),
+                                SmartSpacingGuide(false, ref.bottom, botTargetCy - halfH, cx, gPx)
+                            )
+                        }
+                        val topTargetCy = ref.top - gapH - halfH
+                        val topDist = abs(rawY - topTargetCy)
+                        if (topDist <= bestYDist) {
+                            bestYDist = topDist
+                            bestTargetY = topTargetCy
+                            yGapGuides = listOf(
+                                SmartSpacingGuide(true, a.right, b.left, cyRef, gPx),
+                                SmartSpacingGuide(false, topTargetCy + halfH, ref.top, cx, gPx)
+                            )
+                        }
+                    }
+                }
+            }
+        }
         if (yGapGuides == null && canvasHeight > 0f) {
-            // Margin fallback: match nearest vertically aligned neighbor's top/bottom canvas margin
+            // Margin fallback: match nearest vertically aligned in-artboard neighbor's top/bottom canvas margin
             for (a in layerBounds) {
+                if (a.top < 0f || a.bottom > canvasHeight) continue
                 if (perpendicularSpanGap(mLeft, mRight, a.left, a.right) > maxCrossGap) continue
                 val topMargin = a.top
                 if (topMargin in 4f..(canvasHeight * 0.45f)) {

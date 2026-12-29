@@ -627,7 +627,12 @@ internal fun LayersDrawerController.bindLayerRowImpl(
                 }
                 "extract" -> {
                     onMutateProject { p ->
-                        MultiSelectAndArtboardMath.moveLayersToGroup(p, setOf(layer.id), null)
+                        val effectiveIds = if (isMirrorEnabled()) {
+                            com.tzerone.tzphotoedit.engine.MirrorAndVectorPaintEngine.expandWithMirrorPartners(p, setOf(layer.id))
+                        } else {
+                            setOf(layer.id)
+                        }
+                        MultiSelectAndArtboardMath.moveLayersToGroup(p, effectiveIds, null)
                     }
                 }
                 "new_folder" -> {
@@ -638,7 +643,12 @@ internal fun LayersDrawerController.bindLayerRowImpl(
                     ) { name, _ ->
                         val grpId = "fld_${System.currentTimeMillis()}_${copySeq.incrementAndGet()}"
                         onMutateProject { p ->
-                            MultiSelectAndArtboardMath.groupLayers(p, setOf(layer.id), grpId, name, kind = LayerContainerKind.FOLDER)
+                            val effectiveIds = if (isMirrorEnabled()) {
+                                com.tzerone.tzphotoedit.engine.MirrorAndVectorPaintEngine.expandWithMirrorPartners(p, setOf(layer.id))
+                            } else {
+                                setOf(layer.id)
+                            }
+                            MultiSelectAndArtboardMath.groupLayers(p, effectiveIds, grpId, name, kind = LayerContainerKind.FOLDER)
                         }
                     }
                 }
@@ -660,9 +670,7 @@ internal fun LayersDrawerController.bindLayerRowImpl(
                                         newId = cloneId,
                                         offsetX = 32f,
                                         offsetY = 32f,
-                                        mirrorAxisX = getMirrorAxisX(),
-                                        maxCenterX = ws.right,
-                                        maxCenterY = ws.bottom
+                                        mirrorAxisX = getMirrorAxisX()
                                     )
                                     createdCloneId = pairCloneId
                                     nextProj
@@ -671,9 +679,7 @@ internal fun LayersDrawerController.bindLayerRowImpl(
                                         source = freshSrc,
                                         newId = cloneId,
                                         offsetX = 32f,
-                                        offsetY = 32f,
-                                        maxCenterX = ws.right,
-                                        maxCenterY = ws.bottom
+                                        offsetY = 32f
                                     )
                                     p.copy(layers = p.layers + clone)
                                 }

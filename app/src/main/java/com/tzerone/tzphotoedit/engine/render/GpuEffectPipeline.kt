@@ -35,6 +35,7 @@ import jp.co.cyberagent.android.gpuimage.filter.GPUImageRadialBlurFilter
 import jp.co.cyberagent.android.gpuimage.filter.GPUImageSaturationFilter
 import jp.co.cyberagent.android.gpuimage.filter.GPUImageSharpenFilter
 import jp.co.cyberagent.android.gpuimage.filter.GPUImageStrengthMixFilter
+import jp.co.cyberagent.android.gpuimage.filter.GPUImageMotionBlurFilter
 import jp.co.cyberagent.android.gpuimage.filter.GPUImageZoomBlurFilter
 import java.nio.ByteBuffer
 import kotlin.math.max
@@ -153,6 +154,13 @@ internal object GpuEffectPipeline {
                     PointF(config.centerX.coerceIn(0.05f, 0.95f), config.centerY.coerceIn(0.05f, 0.95f)),
                     ((safeRadius / 100f) * strength * 4.5f).coerceIn(0.15f, 4.5f)
                 )
+                BlurMode.MOTION -> {
+                    val rad = Math.toRadians(config.angle.toDouble())
+                    val distPx = (effRadius * 1.45f * strength).coerceIn(1f, 220f)
+                    val stepX = (kotlin.math.cos(rad) * distPx / w.coerceAtLeast(1)).toFloat()
+                    val stepY = (kotlin.math.sin(rad) * distPx / h.coerceAtLeast(1)).toFloat()
+                    GPUImageMotionBlurFilter(stepX, stepY)
+                }
             }
             if (gpuFilter == null) return@section null
 

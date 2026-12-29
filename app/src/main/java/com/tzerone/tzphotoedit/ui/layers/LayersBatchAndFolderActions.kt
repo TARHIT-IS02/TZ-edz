@@ -257,7 +257,12 @@ internal fun LayersDrawerController.handleNewFolderClickImpl() {
         val targetIds = if (includeSelected) preselectedIds else setOf(preselectedIds.first())
         val groupId = "fld_${System.currentTimeMillis()}_${copySeq.incrementAndGet()}"
         onMutateProject { p ->
-            MultiSelectAndArtboardMath.groupLayers(p, targetIds, groupId, name, kind = LayerContainerKind.FOLDER)
+            val effectiveIds = if (isMirrorEnabled()) {
+                com.tzerone.tzphotoedit.engine.MirrorAndVectorPaintEngine.expandWithMirrorPartners(p, targetIds)
+            } else {
+                targetIds
+            }
+            MultiSelectAndArtboardMath.groupLayers(p, effectiveIds, groupId, name, kind = LayerContainerKind.FOLDER)
         }
         if (multiSelectMode) {
             exitMultiSelectMode(refreshList = false)

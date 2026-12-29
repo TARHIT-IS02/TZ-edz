@@ -181,6 +181,10 @@ internal fun ToolPanelHost.buildBlurToolUi(body: LinearLayout, isBackground: Boo
             orientation = LinearLayout.VERTICAL
             visibility = if (initialBlur.mode == BlurMode.RADIAL || initialBlur.mode == BlurMode.ZOOM) View.VISIBLE else View.GONE
         }
+        val motionBox = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = if (initialBlur.mode == BlurMode.MOTION) View.VISIBLE else View.GONE
+        }
 
         fun rebuildModePills() {
             modeRow.removeAllViews()
@@ -200,6 +204,7 @@ internal fun ToolPanelHost.buildBlurToolUi(body: LinearLayout, isBackground: Boo
                     BlurMode.LENS -> R.drawable.ic_glow
                     BlurMode.RADIAL -> R.drawable.ic_rotate
                     BlurMode.ZOOM -> R.drawable.ic_zoom
+                    BlurMode.MOTION -> R.drawable.ic_blur_motion
                 }
                 val shortLabel = m.label.removeSuffix(" Blur")
                 modeRow.addView(
@@ -218,6 +223,7 @@ internal fun ToolPanelHost.buildBlurToolUi(body: LinearLayout, isBackground: Boo
                             )
                         }
                         focalBox.visibility = if (m == BlurMode.RADIAL || m == BlurMode.ZOOM) View.VISIBLE else View.GONE
+                        motionBox.visibility = if (m == BlurMode.MOTION) View.VISIBLE else View.GONE
                         refreshPanelScroll(left)
                         rebuildModePills()
                     }
@@ -248,9 +254,20 @@ internal fun ToolPanelHost.buildBlurToolUi(body: LinearLayout, isBackground: Boo
             applyBlurUpdate { it.copy(enabled = true, centerY = BlurEngine.clampFocal(v / 100f)) }
         }
         content.addView(focalBox)
+        addTzPhotoEditSlider(motionBox, "angle", -180, 180, initialBlur.angle.roundToInt().coerceIn(-180, 180), { "${it}°" }) { v ->
+            applyBlurUpdate {
+                it.copy(
+                    enabled = true,
+                    mode = BlurMode.MOTION,
+                    angle = v.toFloat(),
+                    intensity = if (intensityAdjusted) it.intensity else 100
+                )
+            }
+        }
+        content.addView(motionBox)
 
         val noteTv = TextView(context).apply {
-            text = if (d) "Tip: Lens gives bokeh highlights; Radial & Zoom adjust focal center." else "Lens gives bokeh; Radial & Zoom unlock focal X/Y."
+            text = if (d) "Tip: Lens gives bokeh; Radial & Zoom adjust focal center; Motion adjusts direction angle." else "Lens gives bokeh; Radial/Zoom unlock X/Y; Motion sets angle."
             textSize = 10.5f
             setTextColor(ThemeManager.textSecondary(d))
             setPadding(dp(2), dp(2), dp(2), dp(2))

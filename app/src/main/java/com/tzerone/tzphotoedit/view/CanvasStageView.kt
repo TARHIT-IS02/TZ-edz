@@ -497,6 +497,8 @@ class CanvasStageView @JvmOverloads constructor(
     var onWarpHistoryChanged: (() -> Unit)? = null
     internal var warpTargetLayerId: String? = null
     internal var warpSession: WarpEngine.WarpSession? = null
+    @Volatile
+    internal var warpCommitInFlight: Boolean = false
     internal val warpJobGen = AtomicInteger(0)
     internal var warpActiveVertex: Int = -1
     internal var warpLastBmpPt: PointF? = null

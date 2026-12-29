@@ -287,12 +287,12 @@ internal fun ShadowAndEmbossRenderer.getOrBuildContourShadowImpl(
                 }
             }
             if (RenderCacheManager.isInteractiveDrag) {
-                val fastKey = "$fullKey|fast420"
+                val fastKey = "$fullKey|fast280"
                 RenderPools.contourMaskCache.get(fastKey)?.takeIf { !it.isRecycled }?.let { cached ->
                     val inferredPad = ((cached.width - silAlphaBmp.width) / 2).coerceAtLeast(pad)
                     return cached to inferredPad
                 }
-                val ratio = min(1f, 420f / silMax.toFloat())
+                val ratio = min(1f, 280f / silMax.toFloat())
                 val fw = max(4, (silAlphaBmp.width * ratio).roundToInt())
                 val fh = max(4, (silAlphaBmp.height * ratio).roundToInt())
                 val smallBmp = Bitmap.createScaledBitmap(silAlphaBmp, fw, fh, true)
@@ -522,6 +522,38 @@ internal fun ShadowAndEmbossRenderer.getOrBuildContourInnerShadowImpl(
 ): Bitmap {
     val fullKey = "$key|sp$spreadPct"
     RenderPools.contourMaskCache.get(fullKey)?.takeIf { !it.isRecycled }?.let { return it }
+    val isExporting = (RenderPools.exportRenderMaxDim.get() ?: 0) > 0
+    val silMax = max(silAlphaBmp.width, silAlphaBmp.height)
+    if (!isExporting && RenderCacheManager.isInteractiveDrag && silMax > 260) {
+        val fastKey = "$fullKey|fast260"
+        RenderPools.contourMaskCache.get(fastKey)?.takeIf { !it.isRecycled }?.let { return it }
+        RenderPools.usedAsyncFallback.set(true)
+        val ratio = min(1f, 260f / silMax.toFloat())
+        val fw = max(4, (silAlphaBmp.width * ratio).roundToInt())
+        val fh = max(4, (silAlphaBmp.height * ratio).roundToInt())
+        val smallBmp = Bitmap.createScaledBitmap(silAlphaBmp, fw, fh, true)
+        val origAlpha = extractSilhouetteAlphaArray(smallBmp)
+        if (smallBmp !== silAlphaBmp && !smallBmp.isRecycled) smallBmp.recycle()
+        val res = ContourMaskMath.computeContourInnerShadowAlpha(
+            origAlpha = origAlpha,
+            sw = fw,
+            sh = fh,
+            dx = dxScaled * ratio,
+            dy = dyScaled * ratio,
+            blur = blurScaled * ratio,
+            spreadPct = spreadPct
+        )
+        val smallOut = alphaArrayToAlphaBitmap(res.alpha, res.width, res.height)
+        val upscaledOut = Bitmap.createScaledBitmap(
+            smallOut,
+            silAlphaBmp.width.coerceAtLeast(1),
+            silAlphaBmp.height.coerceAtLeast(1),
+            true
+        )
+        if (upscaledOut !== smallOut && !smallOut.isRecycled) smallOut.recycle()
+        RenderPools.contourMaskCache.put(fastKey, upscaledOut)
+        return upscaledOut
+    }
     val origAlpha = extractSilhouetteAlphaArray(silAlphaBmp)
     val res = ContourMaskMath.computeContourInnerShadowAlpha(
         origAlpha = origAlpha,

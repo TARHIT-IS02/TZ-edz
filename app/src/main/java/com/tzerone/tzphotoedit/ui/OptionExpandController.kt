@@ -91,6 +91,7 @@ class OptionExpandController(
     internal var retouchControlMode: String = "size"
     internal var drawEraserMode: Boolean = false
     internal var cutoutOpSyncHook: (() -> Unit)? = null
+    internal var transformLiveSyncHook: ((CanvasLayer) -> Unit)? = null
     internal var hidePreviewToken: Runnable? = null
     internal val stripScrollPositions = mutableMapOf<String, Int>()
 
@@ -126,6 +127,9 @@ class OptionExpandController(
         override var cutoutOpSyncHook: (() -> Unit)?
             get() = this@OptionExpandController.cutoutOpSyncHook
             set(value) { this@OptionExpandController.cutoutOpSyncHook = value }
+        override var transformLiveSyncHook: ((CanvasLayer) -> Unit)?
+            get() = this@OptionExpandController.transformLiveSyncHook
+            set(value) { this@OptionExpandController.transformLiveSyncHook = value }
 
         override fun getProject(): ProjectState = this@OptionExpandController.getProject()
         override fun getSelectedLayer(): CanvasLayer? = this@OptionExpandController.getSelectedLayer()
@@ -264,6 +268,7 @@ class OptionExpandController(
     fun refreshActiveTool() {
         val id = activeToolId ?: return
         if (!isOpen()) return
+        transformLiveSyncHook = null
         binding.optionExpandBody.animate().cancel()
         binding.optionExpandBody.visibility = View.VISIBLE
         binding.optionExpandBody.alpha = 1f
@@ -456,6 +461,7 @@ class OptionExpandController(
         hidePreviewToken?.let { binding.optionExpandPanel.removeCallbacks(it) }
         hidePreviewToken = null
         cutoutOpSyncHook = null
+        transformLiveSyncHook = null
         canvasStage.hideBrushCenterPreview()
         canvasStage.clearCropState()
         canvasStage.clearWarpState()

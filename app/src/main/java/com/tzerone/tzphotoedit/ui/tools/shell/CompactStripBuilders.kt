@@ -214,21 +214,23 @@ internal fun ToolPanelHost.buildCompactSliderBar(
 
 internal fun ToolPanelHost.styleStripTile(tile: LinearLayout, active: Boolean, enabled: Boolean = true) {
     val d = isDark()
-    val accent = if (d) Color.parseColor("#2F6BFF") else Color.parseColor("#1677E8")
+    val accent = ThemeManager.accentPrimary(d)
     val inactiveTint = ThemeManager.iconInactive(d)
-    val activeTint = if (d) Color.WHITE else accent
+    val activeTint = ThemeManager.iconActive(d)
+    val strokeW = if (active) (dp(1) * 3 / 2).coerceAtLeast(2) else dp(1).coerceAtLeast(1)
     tile.alpha = if (enabled) 1f else 0.4f
     tile.isEnabled = enabled
     tile.isClickable = enabled
-    tile.background = if (active) {
-        GradientDrawable().apply {
-            setColor(ThemeManager.selectedStripBubble(d))
-            cornerRadius = dp(10).toFloat()
-            setStroke(dp(1), accent)
-        }
-    } else null
+    tile.background = GradientDrawable().apply {
+        setColor(if (active) ThemeManager.selectedStripBubble(d) else ThemeManager.cardBg(d))
+        cornerRadius = dp(10).toFloat()
+        setStroke(strokeW, if (active) accent else ThemeManager.borderColor(d))
+    }
     (tile.getChildAt(0) as? ImageView)?.setColorFilter(if (active) activeTint else inactiveTint)
-    (tile.getChildAt(1) as? TextView)?.setTextColor(if (active) activeTint else inactiveTint)
+    (tile.getChildAt(1) as? TextView)?.apply {
+        setTextColor(if (active) activeTint else inactiveTint)
+        typeface = if (active) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+    }
 }
 
 internal fun ToolPanelHost.buildStripTile(
@@ -242,11 +244,11 @@ internal fun ToolPanelHost.buildStripTile(
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER
         minimumWidth = dp(70)
-        setPadding(dp(10), dp(7), dp(10), dp(6))
+        setPadding(dp(10), dp(6), dp(10), dp(6))
         layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT,
-            dp(64)
-        ).apply { marginEnd = dp(5) }
+            dp(60)
+        ).apply { marginEnd = dp(6) }
 
         addView(ImageView(context).apply {
             layoutParams = LinearLayout.LayoutParams(dp(22), dp(22))

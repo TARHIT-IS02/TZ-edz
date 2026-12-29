@@ -36,8 +36,8 @@ internal fun MainActivity.duplicateSelectedLayerImpl() {
     val ab = project.activeArtboard()
     val z = binding.canvasStage.zoom.coerceAtLeast(0.25f)
     val step = (24f / z).coerceIn(8f, 40f)
-    val targetX = (sel.x + step).coerceIn(ab.x, ab.x + ab.width)
-    val targetY = (sel.y + step).coerceIn(ab.y, ab.y + ab.height)
+    val targetX = sel.x + step
+    val targetY = sel.y + step
     val newId = "copy_${System.currentTimeMillis()}_${MediaImportHelper.nextSequenceId()}"
     if (sel is ShapeLayer && binding.canvasStage.mirrorEnabled) {
         val axisX = if (binding.canvasStage.mirrorAxisInitialized) {
@@ -52,9 +52,7 @@ internal fun MainActivity.duplicateSelectedLayerImpl() {
             newId = newId,
             offsetX = targetX - sel.x,
             offsetY = targetY - sel.y,
-            mirrorAxisX = axisX,
-            maxCenterX = ab.x + ab.width,
-            maxCenterY = ab.y + ab.height
+            mirrorAxisX = axisX
         )
         project = updatedProj
         selectedLayerIds = emptySet()
@@ -356,9 +354,7 @@ internal fun MainActivity.duplicateMultiSelectedLayersImpl() {
                         newId = copyId,
                         offsetX = 40f,
                         offsetY = 40f,
-                        mirrorAxisX = axisX,
-                        maxCenterX = ab.x + ab.width,
-                        maxCenterY = ab.y + ab.height
+                        mirrorAxisX = axisX
                     )
                     cur = nextProj
                     newIds.add(cloneId)
@@ -939,10 +935,16 @@ internal fun MainActivity.showLayerQuickContextPopupImpl() {
                 ?.takeIf { gid ->
                     gMap[gid]?.kind == com.tzerone.tzphotoedit.model.LayerContainerKind.FOLDER
                 }
+            val mirrorOn = binding.canvasStage.mirrorEnabled
             mutateProject(pushToHistory = true) { p ->
+                val effectiveIds = if (mirrorOn) {
+                    com.tzerone.tzphotoedit.engine.MirrorAndVectorPaintEngine.expandWithMirrorPartners(p, targetIds)
+                } else {
+                    targetIds
+                }
                 MultiSelectAndArtboardMath.groupLayers(
                     project = p,
-                    layerIds = targetIds,
+                    layerIds = effectiveIds,
                     groupId = groupId,
                     groupName = groupName,
                     parentGroupId = commonParentFolder,

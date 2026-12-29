@@ -504,7 +504,7 @@ internal fun CanvasStageView.onTouchEventImpl(event: MotionEvent): Boolean {
                 }
                 MotionEvent.ACTION_MOVE -> {
                     val last = vectorLivePoints.lastOrNull()
-                    if (last == null || kotlin.math.hypot(px - last.x, py - last.y) >= 2.5f) {
+                    if (last == null || kotlin.math.hypot(px - last.x, py - last.y) >= 4.0f) {
                         vectorLivePoints.add(PointF(px, py))
                         postInvalidateOnAnimation()
                     }
@@ -538,10 +538,10 @@ internal fun CanvasStageView.onTouchEventImpl(event: MotionEvent): Boolean {
                 }
                 MotionEvent.ACTION_MOVE -> {
                     val last = vectorLivePoints.lastOrNull()
-                    if (last == null || kotlin.math.hypot(px - last.x, py - last.y) >= 2.0f) {
+                    if (last == null || kotlin.math.hypot(px - last.x, py - last.y) >= 4.5f) {
                         vectorLivePoints.add(PointF(px, py))
                         val now = android.os.SystemClock.uptimeMillis()
-                        if (now - vectorLastLiveEraseTimeMs >= 16L) {
+                        if (now - vectorLastLiveEraseTimeMs >= 48L) {
                             val start = vectorLastLiveEraseIndex.coerceIn(0, vectorLivePoints.lastIndex)
                             val seg = ArrayList(vectorLivePoints.subList(start, vectorLivePoints.size))
                             vectorLastLiveEraseIndex = vectorLivePoints.lastIndex

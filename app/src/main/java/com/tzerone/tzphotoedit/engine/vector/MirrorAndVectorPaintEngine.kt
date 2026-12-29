@@ -27,6 +27,8 @@ object MirrorAndVectorPaintEngine {
 
     private const val MAX_BRUSH_STAMPS = 160
     private const val MAX_STROKE_POINTS = 220
+    private const val MAX_PREVIEW_BRUSH_STAMPS = 64
+    private const val MAX_PREVIEW_STROKE_POINTS = 96
     const val MIRROR_GROUP_NAME = "Mirror Group"
     const val MIRROR_ID_SUFFIX = "__mir"
 
@@ -238,9 +240,10 @@ object MirrorAndVectorPaintEngine {
         if (existing != null && key == cachedLiveKey) {
             return existing
         }
-        val simplified = simplifyStrokePoints(points, minDist = 2.0f, maxPoints = MAX_STROKE_POINTS)
-        val smoothed = if (smoothing > 0) smoothStrokePoints(simplified, smoothing) else simplified
-        val built = buildVectorStrokePath(smoothed, widthPx, presetId)
+        val simplified = simplifyStrokePoints(points, minDist = 3.5f, maxPoints = MAX_PREVIEW_STROKE_POINTS)
+        val previewSmoothing = smoothing.coerceAtMost(25)
+        val smoothed = if (previewSmoothing > 0) smoothStrokePoints(simplified, previewSmoothing) else simplified
+        val built = buildVectorStrokePath(smoothed, widthPx, presetId, maxStamps = MAX_PREVIEW_BRUSH_STAMPS)
         cachedLiveKey = key
         cachedLivePath = built
         cachedMirrorAxis = Float.NaN
@@ -465,6 +468,52 @@ object MirrorAndVectorPaintEngine {
      * Removes every layer in [layerIds] together with any paired mirror partners in a single
      * atomic update and prunes any Mirror Groups that become empty.
      */
+    fun isMirrorPartnerId(layerId: String): Boolean {
+        return layerId.endsWith(MIRROR_ID_SUFFIX) ||
+            (layerId.startsWith("shp_mp_") && layerId.endsWith("_b"))
+    }
+
+    /**
+     * Expands [layerIds] to include each layer's mirror partner (when present in [project])
+     * so grouping, moving between folders, and batch actions keep both mirror halves together
+     * in the same container.
+     */
+    fun expandWithMirrorPartners(project: ProjectState, layerIds: Set<String>): LinkedHashSet<String> {
+        val out = LinkedHashSet<String>(layerIds.size * 2)
+        out.addAll(layerIds)
+        for (id in layerIds) {
+            findMirrorPartner(project, id)?.let { out.add(it.id) }
+        }
+        return out
+    }
+
+    /**
+     * Live-syncs mirror partners for a batch of transformed/moved/edited layers (e.g., when
+     * moving, resizing, rotating, or applying effects to a group or multi-selection).
+     * When both sides of a mirror pair are inside [updatedIds], canonical (non-mirror) IDs
+     * lead so the counterpart always mirrors symmetrically across [mirrorAxisX] without
+     * overwriting back and forth.
+     */
+    fun syncMirrorBatchTransforms(
+        project: ProjectState,
+        updatedIds: Set<String>,
+        mirrorAxisX: Float
+    ): ProjectState {
+        if (updatedIds.isEmpty()) return project
+        val orderedIds = updatedIds.sortedBy { if (isMirrorPartnerId(it)) 1 else 0 }
+        val handledIds = HashSet<String>(orderedIds.size * 2)
+        var cur = project
+        for (id in orderedIds) {
+            if (id in handledIds) continue
+            val layer = cur.layers.firstOrNull { it.id == id } as? ShapeLayer ?: continue
+            val partner = findMirrorPartner(cur, id)
+            cur = syncMirrorTransform(cur, layer, mirrorAxisX)
+            handledIds.add(id)
+            if (partner != null) handledIds.add(partner.id)
+        }
+        return cur
+    }
+
     fun syncMirrorDeleteMultiple(project: ProjectState, layerIds: Set<String>): ProjectState {
         if (layerIds.isEmpty()) return project
         val removeIds = HashSet<String>(layerIds)
@@ -670,7 +719,8 @@ object MirrorAndVectorPaintEngine {
     fun buildVectorStrokePath(
         points: List<PointF>,
         widthPx: Float,
-        presetId: String = "hard"
+        presetId: String = "hard",
+        maxStamps: Int = MAX_BRUSH_STAMPS
     ): Path {
         val center = Path()
         if (points.isEmpty()) return center
@@ -702,9 +752,10 @@ object MirrorAndVectorPaintEngine {
             if (out.isEmpty() || kotlin.math.hypot((last.x - out.last().x).toDouble(), (last.y - out.last().y).toDouble()) > stepDist * 0.35) {
                 out.add(last)
             }
-            if (out.size > MAX_BRUSH_STAMPS) {
-                val stride = (out.size + MAX_BRUSH_STAMPS - 1) / MAX_BRUSH_STAMPS
-                val capped = ArrayList<PointF>(MAX_BRUSH_STAMPS + 1)
+            val cap = maxStamps.coerceAtLeast(16)
+            if (out.size > cap) {
+                val stride = (out.size + cap - 1) / cap
+                val capped = ArrayList<PointF>(cap + 1)
                 var idx = 0
                 while (idx < out.size) {
                     capped.add(out[idx])
@@ -760,8 +811,8 @@ object MirrorAndVectorPaintEngine {
                 val out = Path()
                 val step = (w * activePreset.spacing.coerceIn(0.10f, 1.5f)).coerceAtLeast(3f)
                 val sampled = samplePathPoints(step)
-                val maxStamps = 140
-                val stride = ((sampled.size + maxStamps - 1) / maxStamps).coerceAtLeast(1)
+                val customCap = minOf(maxStamps.coerceAtLeast(16), 140)
+                val stride = ((sampled.size + customCap - 1) / customCap).coerceAtLeast(1)
                 val m = Matrix()
                 val stamp = Path()
                 var idx = 0
@@ -1090,6 +1141,11 @@ object MirrorAndVectorPaintEngine {
                 if (candidate.locked || candidate.hidden) continue
                 if (candidate.shapeLabel != BoundedShapeLabel.CUSTOM_PATH) continue
                 if (candidate.color != color || !candidate.colorEnabled) continue
+                val halfDiag = kotlin.math.hypot((candidate.width * 0.5f).toDouble(), (candidate.height * 0.5f).toDouble()).toFloat() +
+                    candidate.stroke.width * 0.5f + 4f
+                if (candidate.x + halfDiag < strokeBounds.left || candidate.x - halfDiag > strokeBounds.right ||
+                    candidate.y + halfDiag < strokeBounds.top || candidate.y - halfDiag > strokeBounds.bottom
+                ) continue
                 val cPath = VectorBooleanEngine.extractWorldVectorPath(context, candidate)
                 if (cPath.isEmpty) continue
                 val cBounds = RectF()
@@ -1161,6 +1217,14 @@ object MirrorAndVectorPaintEngine {
                 !shape.hidden &&
                 (targetLayerIds == null || shape.id in targetLayerIds)
             if (!eligible || shape == null) {
+                newLayers.add(layer)
+                continue
+            }
+            val halfDiag = kotlin.math.hypot((shape.width * 0.5f).toDouble(), (shape.height * 0.5f).toDouble()).toFloat() +
+                shape.stroke.width * 0.5f + 4f
+            if (shape.x + halfDiag < eraserBounds.left || shape.x - halfDiag > eraserBounds.right ||
+                shape.y + halfDiag < eraserBounds.top || shape.y - halfDiag > eraserBounds.bottom
+            ) {
                 newLayers.add(layer)
                 continue
             }

@@ -199,7 +199,7 @@ object BlurEngine {
                 interactive -> 640
                 else -> 800
             }
-            BlurMode.RADIAL, BlurMode.ZOOM -> when {
+            BlurMode.RADIAL, BlurMode.ZOOM, BlurMode.MOTION -> when {
                 exportBoost -> requestedMaxDim.coerceIn(1280, 4096)
                 interactive -> 800
                 else -> 960
@@ -282,6 +282,7 @@ object BlurEngine {
         append(config.intensity).append('|')
         append((config.centerX * 100).roundToInt()).append(',')
         append((config.centerY * 100).roundToInt()).append('|')
+        append(config.angle.roundToInt()).append('|')
         append(maxDim)
     }
 
@@ -357,6 +358,11 @@ object BlurEngine {
                 clampFocal(config.centerX) * workW,
                 clampFocal(config.centerY) * workH,
                 (safeRadius / 100f) * strength
+            )
+            BlurMode.MOTION -> applyMotionBlurCpu(
+                pixels, workW, workH,
+                config.angle,
+                (effRadius * 1.45f * strength).coerceIn(1f, 220f)
             )
         }
 
@@ -463,6 +469,64 @@ object BlurEngine {
         cy: Float,
         amount: Float
     ): IntArray = applyZoomBlurImpl(src, w, h, cx, cy, amount)
+
+    internal fun applyMotionBlurCpu(
+        src: IntArray,
+        w: Int,
+        h: Int,
+        angleDeg: Float,
+        distancePx: Float
+    ): IntArray {
+        val out = IntArray(src.size)
+        val rad = Math.toRadians(angleDeg.toDouble())
+        val dx = kotlin.math.cos(rad).toFloat() * distancePx
+        val dy = kotlin.math.sin(rad).toFloat() * distancePx
+        val taps = 12
+        val maxX = (w - 1).coerceAtLeast(0)
+        val maxY = (h - 1).coerceAtLeast(0)
+        val weights = FloatArray(taps * 2 + 1)
+        var wSum = 0f
+        for (i in -taps..taps) {
+            val fi = i.toFloat() / taps.toFloat()
+            val wt = kotlin.math.exp(-1.55 * fi * fi).toFloat()
+            weights[i + taps] = wt
+            wSum += wt
+        }
+        val invWSum = if (wSum > 0f) 1f / wSum else 1f
+        for (y in 0 until h) {
+            val rowOff = y * w
+            for (x in 0 until w) {
+                var ar = 0f
+                var ag = 0f
+                var ab = 0f
+                var aa = 0f
+                for (i in -taps..taps) {
+                    val fi = i.toFloat() / taps.toFloat()
+                    val wt = weights[i + taps]
+                    val sx = (x + dx * fi).roundToInt().coerceIn(0, maxX)
+                    val sy = (y + dy * fi).roundToInt().coerceIn(0, maxY)
+                    val px = src[sy * w + sx]
+                    val a = ((px ushr 24) and 0xFF) * (1f / 255f)
+                    ar += ((px ushr 16) and 0xFF) * a * wt
+                    ag += ((px ushr 8) and 0xFF) * a * wt
+                    ab += (px and 0xFF) * a * wt
+                    aa += a * wt
+                }
+                val outA = (aa * invWSum).coerceIn(0f, 1f)
+                val outAi = (outA * 255f).roundToInt().coerceIn(0, 255)
+                if (outA > 0.001f) {
+                    val invA = invWSum / outA
+                    val rr = (ar * invA).roundToInt().coerceIn(0, 255)
+                    val gg = (ag * invA).roundToInt().coerceIn(0, 255)
+                    val bb = (ab * invA).roundToInt().coerceIn(0, 255)
+                    out[rowOff + x] = (outAi shl 24) or (rr shl 16) or (gg shl 8) or bb
+                } else {
+                    out[rowOff + x] = 0
+                }
+            }
+        }
+        return out
+    }
     fun applyColorGradingDirect(
         src: Bitmap,
         config: ColorGradingConfig,

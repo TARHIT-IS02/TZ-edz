@@ -96,13 +96,24 @@ internal fun ToolPanelHost.buildRotateToolUi(body: LinearLayout, sel: CanvasLaye
             }
         }
 
+        fun normalizeDeg180(deg: Float): Int {
+            var r = deg.roundToInt() % 360
+            if (r > 180) r -= 360
+            if (r < -180) r += 360
+            return r
+        }
+
+        var syncAnglePillsFn: ((Int) -> Unit)? = null
+        val initDeg = if (isMulti) 0 else normalizeDeg180(l.rotation)
         val rotSliderCtrl = if (isMulti && pivot != null) {
             addTzPhotoEditSlider(left, "angle", -180, 180, 0, { "${it}°" }, valueTransform = snapGroupDelta) { delta ->
                 applyRotateAngle(delta)
+                syncAnglePillsFn?.invoke(delta)
             }
         } else {
-            addTzPhotoEditSlider(left, "angle", -180, 180, l.rotation.roundToInt(), { "${it}°" }, valueTransform = snapSingle) { v ->
+            addTzPhotoEditSlider(left, "angle", -180, 180, initDeg, { "${it}°" }, valueTransform = snapSingle) { v ->
                 applyRotateAngle(v)
+                syncAnglePillsFn?.invoke(v)
             }
         }
 
@@ -118,7 +129,7 @@ internal fun ToolPanelHost.buildRotateToolUi(body: LinearLayout, sel: CanvasLaye
         }
         val d = isDark()
         var zeroBtn: TextView? = null
-        val curDeg = if (isMulti) 0 else l.rotation.roundToInt()
+        val curDeg = initDeg
         val angleButtons = LinkedHashMap<Int, TextView>(quickAngles.size)
         fun syncAnglePills(activeDeg: Int) {
             for ((ang, tv) in angleButtons) {
@@ -127,6 +138,7 @@ internal fun ToolPanelHost.buildRotateToolUi(body: LinearLayout, sel: CanvasLaye
                 tv.setTextColor(ThemeManager.pillTextColor(d, act))
             }
         }
+        syncAnglePillsFn = ::syncAnglePills
         for (ang in quickAngles) {
             val label = when {
                 ang > 0 -> "+${ang}°"
@@ -157,6 +169,15 @@ internal fun ToolPanelHost.buildRotateToolUi(body: LinearLayout, sel: CanvasLaye
             angleRow.addView(pill)
         }
         syncAnglePills(curDeg)
+        if (!isMulti) {
+            transformLiveSyncHook = { updated ->
+                if (updated.id == l.id) {
+                    val deg = normalizeDeg180(updated.rotation)
+                    rotSliderCtrl.setValue(deg)
+                    syncAnglePills(deg)
+                }
+            }
+        }
         angleScroll.addView(angleRow)
         left.addView(angleScroll)
         angleScroll.post {

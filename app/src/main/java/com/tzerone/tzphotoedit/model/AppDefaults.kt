@@ -15,7 +15,7 @@ object AppDefaults {
     const val DEFAULT_SHAPE_FILL_COLOR: Int = Color.WHITE
     const val DEFAULT_SHAPE_STROKE_ENABLED: Boolean = true
     const val DEFAULT_STROKE_COLOR: Int = Color.BLACK
-    const val DEFAULT_STROKE_WIDTH_PX: Float = 3f
+    const val DEFAULT_STROKE_WIDTH_PX: Float = 1f
 
     fun defaultShapeStroke(): StrokeConfig = StrokeConfig(
         enabled = DEFAULT_SHAPE_STROKE_ENABLED,

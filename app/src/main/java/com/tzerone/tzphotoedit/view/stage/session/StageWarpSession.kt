@@ -171,7 +171,7 @@ internal fun CanvasStageView.commitWarpImpl(): WarpCommitResult? {
     val changed = sess?.hasChanges == true && warpHasChanges
     val result = if (changed && sess != null && layer != null && !sess.origFullBmp.isRecycled) {
         val rendered = WarpEngine.renderFinalAndMeasure(sess, layer.flipH, layer.flipV, layer.rotation)
-        val path = WarpEngine.saveWarpedBitmap(context, rendered.trimmedBmp)
+        val path = WarpEngine.saveWarpedBitmap(context, rendered.trimmedBmp, layer.uriString)
         if (!rendered.trimmedBmp.isRecycled) rendered.trimmedBmp.recycle()
         if (path != null) {
             WarpCommitResult(
@@ -202,23 +202,27 @@ internal fun CanvasStageView.commitWarpAsyncImpl(onComplete: (WarpCommitResult?)
     brushIndicatorPt = null
     brushPinLabel = null
 
-    if (!changed || sess == null || layer == null || sess.origFullBmp.isRecycled) {
+    if (!changed || sess == null || layer == null || sess.isDisposed || sess.origFullBmp.isRecycled) {
         clearWarpStateImpl()
         onComplete(null)
         return
     }
+    // Own session lifecycle for the duration of the background GPU render so closePanel()
+    // calling clearWarpState() CANNOT recycle origFullBmp mid-render and crash the app.
+    warpCommitInFlight = true
     invalidate()
 
     RenderCacheManager.ioExecutor.execute {
         var res: WarpCommitResult? = null
         try {
+            if (sess.isDisposed || sess.origFullBmp.isRecycled) return@execute
             val rendered = WarpEngine.renderFinalAndMeasure(
                 session = sess,
                 flipH = layer.flipH,
                 flipV = layer.flipV,
                 rotationDeg = layer.rotation
             )
-            val path = WarpEngine.saveWarpedBitmap(appCtx, rendered.trimmedBmp)
+            val path = WarpEngine.saveWarpedBitmap(appCtx, rendered.trimmedBmp, layer.uriString)
             if (!rendered.trimmedBmp.isRecycled) rendered.trimmedBmp.recycle()
             if (path != null) {
                 res = WarpCommitResult(
@@ -238,8 +242,11 @@ internal fun CanvasStageView.commitWarpAsyncImpl(onComplete: (WarpCommitResult?)
             try {
                 onComplete(finalRes)
             } finally {
-                if (warpSession === sess && warpJobGen.get() == gen) {
+                warpCommitInFlight = false
+                if (warpSession === sess) {
                     warpSession = null
+                }
+                if (warpJobGen.get() == gen) {
                     warpTargetLayerId = null
                     warpHasChanges = false
                     warpCompareOriginal = false
@@ -248,9 +255,9 @@ internal fun CanvasStageView.commitWarpAsyncImpl(onComplete: (WarpCommitResult?)
                     if (toolMode == StageToolMode.WARP) {
                         toolMode = StageToolMode.NORMAL
                     }
-                    invalidate()
                 }
                 sess.recycle()
+                invalidate()
             }
         }
     }
@@ -258,8 +265,10 @@ internal fun CanvasStageView.commitWarpAsyncImpl(onComplete: (WarpCommitResult?)
 
 internal fun CanvasStageView.clearWarpStateImpl() {
     warpJobGen.incrementAndGet()
-    warpSession?.recycle()
-    warpSession = null
+    if (!warpCommitInFlight) {
+        warpSession?.recycle()
+        warpSession = null
+    }
     warpTargetLayerId = null
     warpActiveVertex = -1
     warpLastBmpPt = null

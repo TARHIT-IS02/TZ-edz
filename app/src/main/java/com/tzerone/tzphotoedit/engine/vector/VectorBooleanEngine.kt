@@ -640,6 +640,105 @@ object VectorBooleanEngine {
             return true
         }
 
+        private fun samplePolylineAtFraction(
+            pts: List<PlanarShapeBuilderMath.Pt>,
+            totalLen: Double,
+            fraction: Double
+        ): PlanarShapeBuilderMath.Pt {
+            val target = (totalLen * fraction).coerceIn(0.0, totalLen)
+            var acc = 0.0
+            for (i in 1 until pts.size) {
+                val a = pts[i - 1]
+                val b = pts[i]
+                val segLen = kotlin.math.hypot(b.x - a.x, b.y - a.y)
+                if (segLen <= 1e-6) continue
+                if (acc + segLen >= target) {
+                    val t = ((target - acc) / segLen).coerceIn(0.0, 1.0)
+                    return PlanarShapeBuilderMath.Pt(
+                        x = a.x + (b.x - a.x) * t,
+                        y = a.y + (b.y - a.y) * t
+                    )
+                }
+                acc += segLen
+            }
+            return pts.last()
+        }
+
+        private fun removeInternalStrokesInCells(
+            mergedCells: List<ShapeBuilderCell>,
+            edgeClearTol: Double = 1.2
+        ) {
+            if (mergedCells.isEmpty() || strokeSegments.isEmpty()) return
+            val mergedData = mergedCells.mapNotNull { c ->
+                val rings = if (c.rings.isNotEmpty()) c.rings else flattenPathContours(c.path, 0.4f)
+                if (rings.isEmpty()) null else Triple(c.bounds, rings, true)
+            }
+            if (mergedData.isEmpty()) return
+
+            for (i in strokeSegments.indices) {
+                val seg = strokeSegments[i]
+                if (seg.deleted || seg.points.size < 2) continue
+
+                var totalLen = 0.0
+                var minX = Double.POSITIVE_INFINITY
+                var minY = Double.POSITIVE_INFINITY
+                var maxX = Double.NEGATIVE_INFINITY
+                var maxY = Double.NEGATIVE_INFINITY
+                for (pi in seg.points.indices) {
+                    val p = seg.points[pi]
+                    if (p.x < minX) minX = p.x
+                    if (p.y < minY) minY = p.y
+                    if (p.x > maxX) maxX = p.x
+                    if (p.y > maxY) maxY = p.y
+                    if (pi > 0) {
+                        totalLen += kotlin.math.hypot(
+                            p.x - seg.points[pi - 1].x,
+                            p.y - seg.points[pi - 1].y
+                        )
+                    }
+                }
+                if (totalLen <= 0.5) continue
+
+                // Quick reject if segment bbox doesn't overlap any merged cell bbox
+                var overlapsAny = false
+                for ((b, _, _) in mergedData) {
+                    if (maxX >= b.left - edgeClearTol &&
+                        minX <= b.right + edgeClearTol &&
+                        maxY >= b.top - edgeClearTol &&
+                        minY <= b.bottom + edgeClearTol
+                    ) {
+                        overlapsAny = true
+                        break
+                    }
+                }
+                if (!overlapsAny) continue
+
+                val fractions = if (totalLen < 8.0) doubleArrayOf(0.5) else doubleArrayOf(0.25, 0.5, 0.75)
+                var insideCount = 0
+                for (frac in fractions) {
+                    val pt = samplePolylineAtFraction(seg.points, totalLen, frac)
+                    var strictlyInside = false
+                    for ((b, rings, _) in mergedData) {
+                        if (pt.x < b.left - edgeClearTol || pt.x > b.right + edgeClearTol ||
+                            pt.y < b.top - edgeClearTol || pt.y > b.bottom + edgeClearTol
+                        ) continue
+                        if (PlanarShapeBuilderMath.isPointInEvenOddRings(pt, rings) &&
+                            PlanarShapeBuilderMath.distanceToEvenOddRings(pt, rings) > edgeClearTol
+                        ) {
+                            strictlyInside = true
+                            break
+                        }
+                    }
+                    if (strictlyInside) insideCount++
+                }
+
+                val threshold = if (fractions.size == 1) 1 else 2
+                if (insideCount >= threshold) {
+                    strokeSegments[i] = seg.copy(deleted = true)
+                }
+            }
+        }
+
         private fun pushUndo() {
             if (undoStack.size >= 30) {
                 undoStack.removeFirst()
@@ -876,6 +975,9 @@ object VectorBooleanEngine {
                 pushUndo()
                 cells.removeAll { it.id in cellIds }
                 cells.addAll(candidateCells)
+                // Adobe Illustrator parity: remove internal slicing stroke segments lying inside the merged region
+                // while preserving outer perimeter lines and unmerged segments outside.
+                removeInternalStrokesInCells(candidateCells)
                 hasEdited = true
                 rebuildRegions()
                 return true

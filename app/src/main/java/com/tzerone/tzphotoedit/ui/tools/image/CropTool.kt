@@ -50,36 +50,35 @@ internal fun ToolPanelHost.buildCropToolUi(body: LinearLayout, isImageLayer: Boo
     )
 
     fun styleOptTile(tile: OptTile, selected: Boolean) {
-        if (selected) {
-            tile.root.background = GradientDrawable().apply {
-                setColor(ThemeManager.selectedStripBubble(d))
-                cornerRadius = dp(10).toFloat()
-                if (d) setStroke(dp(1), ThemeManager.accentPrimary(true))
-            }
-            tile.icon.setColorFilter(selectedTint)
-            tile.label.setTextColor(selectedTint)
-        } else {
-            tile.root.background = null
-            tile.icon.setColorFilter(inactiveTint)
-            tile.label.setTextColor(inactiveTint)
+        val strokeW = if (selected) (dp(1) * 3 / 2).coerceAtLeast(2) else dp(1).coerceAtLeast(1)
+        val strokeColor = if (selected) ThemeManager.accentPrimary(d) else ThemeManager.borderColor(d)
+        val bgColor = if (selected) ThemeManager.selectedStripBubble(d) else ThemeManager.cardBg(d)
+        tile.root.background = GradientDrawable().apply {
+            setColor(bgColor)
+            cornerRadius = dp(10).toFloat()
+            setStroke(strokeW, strokeColor)
         }
+        val tint = if (selected) selectedTint else inactiveTint
+        tile.icon.setColorFilter(tint)
+        tile.label.setTextColor(tint)
+        tile.label.typeface = if (selected) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
     }
 
     fun createOptTile(
         iconRes: Int,
         labelText: String,
         minW: Int = dp(64),
-        endMargin: Int = dp(4),
+        endMargin: Int = dp(6),
         onClick: () -> Unit
     ): OptTile {
         val tileLayout = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             minimumWidth = minW
-            setPadding(dp(8), dp(8), dp(8), dp(7))
+            setPadding(dp(8), dp(6), dp(8), dp(6))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
+                dp(60)
             ).apply {
                 marginEnd = endMargin
             }
@@ -291,8 +290,8 @@ internal fun ToolPanelHost.buildCropToolUi(body: LinearLayout, isImageLayer: Boo
         lateinit var straightenTile: OptTile
         val straightenModDot = View(context).apply {
             layoutParams = FrameLayout.LayoutParams(dp(6), dp(6), Gravity.TOP or Gravity.END).apply {
-                topMargin = dp(6)
-                marginEnd = dp(8)
+                topMargin = dp(5)
+                marginEnd = dp(5)
             }
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL

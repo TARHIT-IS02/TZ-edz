@@ -122,16 +122,46 @@ internal fun MainActivity.setupCanvasStageImpl() {
         }
     }
     binding.canvasStage.onMultiLayersMoved = { moves ->
-        project = project.copy(
+        var nextProj = project.copy(
             layers = project.layers.map { l ->
                 val pos = moves[l.id]
                 if (pos != null) l.copyBase(x = pos.first, y = pos.second) else l
             }
         )
+        if (binding.canvasStage.mirrorEnabled && moves.isNotEmpty()) {
+            val ab = nextProj.activeArtboard()
+            val axisX = if (binding.canvasStage.mirrorAxisInitialized) {
+                binding.canvasStage.mirrorAxisX
+            } else {
+                ab.x + ab.width * 0.5f
+            }
+            nextProj = com.tzerone.tzphotoedit.engine.MirrorAndVectorPaintEngine.syncMirrorBatchTransforms(
+                project = nextProj,
+                updatedIds = moves.keys,
+                mirrorAxisX = axisX
+            )
+        }
+        project = nextProj
         binding.canvasStage.project = project
     }
     binding.canvasStage.onMultiLayersTransformed = { updatedLayers ->
-        project = project.copy(layers = updatedLayers)
+        val oldById = project.layers.associateBy { it.id }
+        val changedIds = updatedLayers.filter { oldById[it.id] != it }.mapTo(LinkedHashSet()) { it.id }
+        var nextProj = project.copy(layers = updatedLayers)
+        if (binding.canvasStage.mirrorEnabled && changedIds.isNotEmpty()) {
+            val ab = nextProj.activeArtboard()
+            val axisX = if (binding.canvasStage.mirrorAxisInitialized) {
+                binding.canvasStage.mirrorAxisX
+            } else {
+                ab.x + ab.width * 0.5f
+            }
+            nextProj = com.tzerone.tzphotoedit.engine.MirrorAndVectorPaintEngine.syncMirrorBatchTransforms(
+                project = nextProj,
+                updatedIds = changedIds,
+                mirrorAxisX = axisX
+            )
+        }
+        project = nextProj
         binding.canvasStage.project = project
     }
     binding.canvasStage.onArtboardSelected = { abId ->
@@ -188,6 +218,9 @@ internal fun MainActivity.setupCanvasStageImpl() {
         }
         project = nextProj
         binding.canvasStage.project = project
+        if (optionExpandController.isOpen()) {
+            optionExpandController.transformLiveSyncHook?.invoke(updatedLayer)
+        }
     }
     binding.canvasStage.onMirrorAxisChanged = { oldAx, newAx ->
         if (binding.canvasStage.mirrorEnabled) {
@@ -208,7 +241,13 @@ internal fun MainActivity.setupCanvasStageImpl() {
         if (!layersDrawerController.isDrawerOpen()) {
             layersDrawerController.prewarmThumbnails(project)
         }
-        if (optionExpandController.isOpen() && optionExpandController.activeToolId == "bg_select_artboard") {
+        if (optionExpandController.isOpen() && optionExpandController.activeToolId in setOf(
+                "bg_select_artboard",
+                "rel_size",
+                "rotate",
+                "position"
+            )
+        ) {
             optionExpandController.refreshActiveTool()
         }
     }

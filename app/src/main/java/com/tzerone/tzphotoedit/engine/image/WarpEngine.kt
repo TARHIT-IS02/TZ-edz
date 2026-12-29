@@ -50,6 +50,7 @@ object WarpEngine {
     const val DEFAULT_MESH_COLS = 64
     const val DEFAULT_MESH_ROWS = 64
     private const val PREVIEW_MAX_DIM = 1280
+    private const val MAX_OUTPUT_DIM = 4096
     private const val MAX_UNDO_STEPS = 30
     private const val MESH_BOUND_PAD = 0.75f
 
@@ -148,7 +149,14 @@ object WarpEngine {
             return false
         }
 
+        @Volatile
+        var isDisposed: Boolean = false
+            private set
+
+        @Synchronized
         fun recycle() {
+            if (isDisposed) return
+            isDisposed = true
             if (previewBmp !== origFullBmp && !previewBmp.isRecycled) previewBmp.recycle()
             if (!origFullBmp.isRecycled) origFullBmp.recycle()
         }
@@ -356,6 +364,7 @@ object WarpEngine {
         session: WarpSession,
         compareOriginal: Boolean = false
     ) {
+        if (session.isDisposed) return
         val bmp = session.previewBmp
         if (bmp.isRecycled) return
 
@@ -413,8 +422,12 @@ object WarpEngine {
         val orig = session.origFullBmp
         val bounds = GpuMeshWarpEngine.computeMeshBounds(session.meshVerts)
 
-        val outW = (orig.width * bounds.width).roundToInt().coerceAtLeast(16)
-        val outH = (orig.height * bounds.height).roundToInt().coerceAtLeast(16)
+        val rawOutW = (orig.width * bounds.width).roundToInt().coerceAtLeast(16)
+        val rawOutH = (orig.height * bounds.height).roundToInt().coerceAtLeast(16)
+        val outMax = max(rawOutW, rawOutH)
+        val outScale = if (outMax > MAX_OUTPUT_DIM) MAX_OUTPUT_DIM.toFloat() / outMax.toFloat() else 1f
+        val outW = (rawOutW * outScale).roundToInt().coerceAtLeast(16)
+        val outH = (rawOutH * outScale).roundToInt().coerceAtLeast(16)
 
         val gpuOut = GpuMeshWarpEngine.renderFullRes(
             original = orig,
@@ -447,19 +460,39 @@ object WarpEngine {
         )
     }
 
-    fun saveWarpedBitmap(context: Context, bmp: Bitmap): String? {
+    fun saveWarpedBitmap(context: Context, bmp: Bitmap, sourceUri: String? = null): String? {
         if (bmp.isRecycled) return null
         return runCatching {
             val dir = File(context.filesDir, "media").apply { mkdirs() }
-            val file = File(dir, "warped_${System.currentTimeMillis()}_${MediaImportHelper.nextSequenceId()}.webp")
-            FileOutputStream(file).use { out ->
-                val fmt = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    Bitmap.CompressFormat.WEBP_LOSSY
-                } else {
-                    @Suppress("DEPRECATION")
-                    Bitmap.CompressFormat.WEBP
+            val lowerUri = sourceUri?.lowercase().orEmpty()
+            val cleanUri = lowerUri.substringBefore('?').substringBefore('#')
+            val mime = if (!sourceUri.isNullOrBlank() && sourceUri.startsWith("content://")) {
+                runCatching { context.contentResolver.getType(android.net.Uri.parse(sourceUri))?.lowercase() }.getOrNull().orEmpty()
+            } else {
+                ""
+            }
+            val isSrcPng = cleanUri.endsWith(".png") || mime == "image/png"
+            val isSrcJpg = cleanUri.endsWith(".jpg") || cleanUri.endsWith(".jpeg") || mime == "image/jpeg" || mime == "image/jpg"
+            val isSrcWebp = cleanUri.endsWith(".webp") || mime == "image/webp"
+
+            val (ext, fmt, quality) = when {
+                isSrcPng -> Triple("png", Bitmap.CompressFormat.PNG, 100)
+                isSrcJpg && !bmp.hasAlpha() -> Triple("jpg", Bitmap.CompressFormat.JPEG, 95)
+                isSrcWebp -> {
+                    val webpFmt = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        Bitmap.CompressFormat.WEBP_LOSSLESS
+                    } else {
+                        @Suppress("DEPRECATION")
+                        Bitmap.CompressFormat.WEBP
+                    }
+                    Triple("webp", webpFmt, 100)
                 }
-                bmp.compress(fmt, 95, out)
+                bmp.hasAlpha() -> Triple("png", Bitmap.CompressFormat.PNG, 100)
+                else -> Triple("jpg", Bitmap.CompressFormat.JPEG, 95)
+            }
+            val file = File(dir, "warped_${System.currentTimeMillis()}_${MediaImportHelper.nextSequenceId()}.$ext")
+            FileOutputStream(file).use { out ->
+                bmp.compress(fmt, quality, out)
             }
             file.absolutePath
         }.getOrNull()

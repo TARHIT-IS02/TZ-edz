@@ -212,8 +212,19 @@ internal fun TzPhotoEditRenderer.hasHeavyLayerEffectsImpl(layer: CanvasLayer): B
         layer.rimLight.enabled ||
         layer.colorGrading.hasEffectiveAdjustments() ||
         layer.gradientCrop.enabled ||
-        (layer.shadow.enabled && layer.shadow.blur > 2f) ||
-        (layer.stroke.enabled && layer.stroke.blurRadius > 0.5f)
+        layer.shadow.enabled ||
+        (layer.stroke.enabled && layer.stroke.width > 0f) ||
+        layer.colorOverlayEnabled ||
+        layer.removeColorEnabled ||
+        layer.eraserStrokes.isNotEmpty() ||
+        layer.circularCrop ||
+        layer.cornerRadii.any { it > 0.5f } ||
+        layer.brightness != 0 ||
+        layer.contrast != 0 ||
+        layer.saturation != 0 ||
+        layer.hue != 0 ||
+        layer.details != 0 ||
+        layer.grain != 0
     is BezierLayer -> (layer.shadow.enabled && layer.shadow.blur > 2f) ||
         (layer.stroke.enabled && layer.stroke.blurRadius > 0.5f)
     is ArrowLayer -> (layer.shadow.enabled && layer.shadow.blur > 2f) ||

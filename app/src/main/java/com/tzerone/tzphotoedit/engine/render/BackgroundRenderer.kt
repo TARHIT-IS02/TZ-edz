@@ -158,7 +158,8 @@ internal object BackgroundRenderer {
             val exportBlurLimit = when (bg.blur.mode) {
                 com.tzerone.tzphotoedit.model.BlurMode.LENS -> 4096
                 com.tzerone.tzphotoedit.model.BlurMode.RADIAL,
-                com.tzerone.tzphotoedit.model.BlurMode.ZOOM -> 6144
+                com.tzerone.tzphotoedit.model.BlurMode.ZOOM,
+                com.tzerone.tzphotoedit.model.BlurMode.MOTION -> 6144
                 else -> 8192
             }
             val screenZoom = RenderPools.effectiveRenderZoom()

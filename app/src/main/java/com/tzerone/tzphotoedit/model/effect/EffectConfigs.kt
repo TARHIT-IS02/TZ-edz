@@ -65,7 +65,8 @@ enum class BlurMode(val label: String) {
     BOX("Box Blur"),
     LENS("Lens Blur"),
     RADIAL("Radial Blur"),
-    ZOOM("Zoom Blur")
+    ZOOM("Zoom Blur"),
+    MOTION("Motion Blur")
 }
 
 data class BlurConfig(
@@ -74,7 +75,8 @@ data class BlurConfig(
     val radius: Int = 12,
     val intensity: Int = 100,
     val centerX: Float = 0.5f,
-    val centerY: Float = 0.5f
+    val centerY: Float = 0.5f,
+    val angle: Float = 0f
 )
 
 enum class ThreeDShadowPreset(val label: String) {

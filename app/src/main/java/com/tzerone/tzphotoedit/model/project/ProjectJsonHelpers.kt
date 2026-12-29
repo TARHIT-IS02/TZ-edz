@@ -149,6 +149,7 @@ internal fun blurToJson(b: BlurConfig): JSONObject = JSONObject().apply {
     put("int", b.intensity)
     put("cx", b.centerX.toDouble())
     put("cy", b.centerY.toDouble())
+    put("ang", b.angle.toDouble())
 }
 
 internal fun jsonToBlur(j: JSONObject?): BlurConfig {
@@ -160,7 +161,8 @@ internal fun jsonToBlur(j: JSONObject?): BlurConfig {
         radius = j.optInt("rad", 12).coerceIn(0, 120),
         intensity = j.optInt("int", 100).coerceIn(10, 100),
         centerX = j.optDouble("cx", 0.5).toFloat().coerceIn(0.05f, 0.95f),
-        centerY = j.optDouble("cy", 0.5).toFloat().coerceIn(0.05f, 0.95f)
+        centerY = j.optDouble("cy", 0.5).toFloat().coerceIn(0.05f, 0.95f),
+        angle = j.optDouble("ang", 0.0).toFloat().coerceIn(-180f, 180f)
     )
 }
 

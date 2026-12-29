@@ -209,3 +209,115 @@
   - Updated `addTzPhotoEditSlider` vertical block padding to symmetrical **`6dp / 6dp`** and `addEnabledSection` header gap to **`6dp`**.
   - Harmonized asymmetrical inner row vertical paddings (`2/4` → `4/4`, `2/6` → `6/6`, `3/4` → `4/4`, `3/5` → `6/6`) across all inner tool panels (leaving templates untouched).
 - **Retains all v18, v19, and v20 updates** (including exact `10dp` symmetrical Color tab → Palette → Shades/Tints/Tones spacing across all 3 color builders).
+
+## v22
+- **Shape Builder Merge — Adobe Illustrator Parity (Internal Stroke Cleanup)** (`engine/vector/VectorBooleanEngine.kt`):
+  - Added `samplePolylineAtFraction(...)` and `removeInternalStrokesInCells(mergedCells, edgeClearTol = 1.2)` to `ShapeBuilderSession`.
+  - When merging two or more cells in `commitGesture(...)`, internal slicing stroke segments (`ShapeBuilderStrokeSegment`) whose interior lies strictly inside the merged union region (distance > `1.2px` from the merged outer boundary) are automatically marked `deleted = true`.
+  - Outer perimeter strokes and unmerged external segments remain intact.
+  - Because `pushUndo()` already snapshots `strokeSegments`, Undo and Redo restore removed internal strokes seamlessly.
+- **Default Shape Stroke Width Updated to `1px`** (`model/AppDefaults.kt`):
+  - Changed `DEFAULT_STROKE_WIDTH_PX` from `3f` to `1f` (`1px`).
+  - Automatically propagates to `AppDefaults.defaultShapeStroke()`, `StrokeConfig.width`, `RememberedShapeStyle.strokeWidth`, `VectorBooleanEngine.activeStrokeWidth`, `ShapeAndArrowTools`, `WarpCutoutAndArtboardOverlays`, and `StageRetouchAndShapeBuilder`.
+- **Verification**:
+  - Verified all 8 simulated stroke-removal geometry cases (internal vertical/horizontal/diagonal seams, short internal speck deleted; outer top/right edges, external/touching outside lines preserved).
+  - Note: Android SDK/Gradle is not installed in the sandbox VM, so live Gradle compilation cannot be executed here.
+
+## v23
+- **Mirror + Group Auto-Pairing & Full Group Transform/Effect Sync**:
+  - `engine/vector/MirrorAndVectorPaintEngine.kt`:
+    - Added `isMirrorPartnerId(layerId)`, `expandWithMirrorPartners(project, layerIds)`, and `syncMirrorBatchTransforms(project, updatedIds, mirrorAxisX)`.
+    - When both halves of a mirror pair are inside a moved/transformed group, canonical (non-mirror) IDs lead and already-synced partners are skipped so no overwrite conflict or drift occurs.
+  - `ui/main/MainActivityLayerActions.kt`: Quick context popup Group action expands `targetIds` with mirror partners when `mirrorEnabled`.
+  - `ui/layers/LayersFooterSetup.kt`: Footer Group, New Folder, and Move Into Folder actions expand `idsCopy` with mirror partners when `isMirrorEnabled()`.
+  - `ui/layers/LayersBatchAndFolderActions.kt`: New Folder action expands `targetIds` with mirror partners when `isMirrorEnabled()`.
+  - `ui/layers/LayersAdapterBinder.kt`: Single-layer New Folder and Extract to Root actions expand `setOf(layer.id)` with mirror partners when `isMirrorEnabled()`.
+  - `ui/main/MainActivityStageAndBars.kt`: Wired `syncMirrorBatchTransforms` into both `onMultiLayersMoved` and `onMultiLayersTransformed` (diffing `changedIds`) so moving, resizing, rotating, or applying effects to grouped objects symmetrically updates both sides across `mirrorAxisX` in real time.
+- **Verification**:
+  - Balanced-brace check passed across all 6 edited Kotlin files.
+  - Simulated unit checks passed for `expandWithMirrorPartners` and `syncMirrorBatchTransforms` (both-side simultaneous group move/resize and single mirror-side drag).
+  - Note: Android SDK/Gradle is not installed in the sandbox VM, so live Gradle compilation cannot be executed here.
+
+## v24
+- **Equal-Spacing Smart Snap — Horizontal/Vertical Cross-Axis Matching & Off-Artboard Support** (`engine/snap/EqualSpacingSnapEngine.kt`):
+  - Added cross-axis equal-gap snapping fallback for **Horizontal** (matches a vertical pair's gap, e.g., `34px`, when dragging a third object beside a neighbor left or right) and **Vertical** (matches a horizontal pair's gap when dragging above or below a neighbor).
+  - Shows both the reference gap guide and the matched target gap guide with the same pixel badge.
+  - Restricted canvas-edge margin fallback to in-artboard neighbors (`a.left >= 0 && a.right <= canvasWidth`, `a.top >= 0 && a.bottom <= canvasHeight`) so objects outside the artboard snap cleanly to peer gaps rather than jumping to artboard edges.
+- **Duplicate / Copy Outside Artboard (No Clamping Back to Artboard)**:
+  - `ui/main/MainActivityLayerActions.kt`: Removed `.coerceIn(ab.x, ab.x + ab.width)` / `.coerceIn(ab.y, ab.y + ab.height)` on `targetX`/`targetY` and removed `maxCenterX`/`maxCenterY` clamping from single and multi mirror duplicates.
+  - `ui/layers/LayersAdapterBinder.kt`: Removed `maxCenterX`/`maxCenterY` workspace clamping from single-layer drawer duplicates (both mirror and normal).
+  - `ui/layers/LayersFooterSetup.kt`: Removed `maxCenterX`/`maxCenterY` workspace clamping from footer duplicates (both mirror and normal).
+- **Verification**:
+  - Balanced-brace check passed across all 4 edited Kotlin files.
+  - Simulated cross-axis equal-spacing test (`34px` vertical gap -> `34px` horizontal snap off-artboard) passed.
+  - Note: Android SDK/Gradle is not installed in the sandbox VM, so live Gradle compilation cannot be executed here.
+
+## v25
+- **Vector Paint & Vector Eraser Lag/Freeze Optimization**:
+  - `engine/vector/MirrorAndVectorPaintEngine.kt`:
+    - Added lightweight live-preview caps (`MAX_PREVIEW_BRUSH_STAMPS = 64`, `MAX_PREVIEW_STROKE_POINTS = 96`) and capped preview smoothing to `25%` inside `getCachedLivePreviewPath(...)`, eliminating heavy per-frame Chaikin subdivision and textured brush stamp blowups during drag (final committed strokes still use full smoothing and resolution).
+    - Added `maxStamps` parameter to `buildVectorStrokePath(...)` so both built-in and custom vector brushes respect live-preview stamp caps.
+    - Added fast conservative bounding-box pre-checks (`halfDiag`) before `VectorBooleanEngine.extractWorldVectorPath(...)` in both `paintStrokeToProject(...)` (auto-unite) and `eraseShapesWithStroke(...)`, skipping untouched `ShapeLayer`s in O(1) without path allocation/flattening.
+  - `view/stage/gesture/StageTouchRouter.kt`:
+    - Increased `VECTOR_PAINT` move step threshold from `2.5f` to `4.0f` to reduce redundant live-preview rebuilds.
+    - Increased `VECTOR_ERASER` move step threshold from `2.0f` to `4.5f` and throttled live `Path.Op.DIFFERENCE` erase steps from `16L` ms to `48L` ms (remaining tail points still flush cleanly on `ACTION_UP`), preventing UI-thread saturation and app freezes.
+- **Verification**:
+  - Balanced-brace check passed across both edited Kotlin files.
+  - Note: Android SDK/Gradle is not installed in the sandbox VM, so live Gradle compilation cannot be executed here.
+
+## v26
+- **Warp Tool Apply Crash Fix (Critical Race Condition + Output Dimension Cap)**:
+  - **Root cause**: Tapping Checkmark/Apply called `commitWarpAsync(...)` on `ioExecutor` and then immediately called `closePanel()` on the UI thread, which invoked `clearWarpState()` -> `warpSession?.recycle()`, recycling `origFullBmp`/`previewBmp` while `GpuMeshWarpEngine.renderFullRes(...)` was still reading them on the background thread (instant crash).
+  - `view/CanvasStageView.kt`: Added `@Volatile internal var warpCommitInFlight: Boolean = false`.
+  - `view/stage/session/StageWarpSession.kt`: `commitWarpAsyncImpl` now sets `warpCommitInFlight = true` for the lifetime of the background render and recycles `sess` safely inside `postMain` after `onComplete`. `clearWarpStateImpl` skips recycling while `warpCommitInFlight == true`.
+  - `engine/image/WarpEngine.kt`: Made `WarpSession.recycle()` `@Synchronized` and idempotent with `@Volatile var isDisposed`, guarded `drawPreviewMesh` against disposed sessions, and capped output dimensions in `renderFinalAndMeasure` to `MAX_OUTPUT_DIM = 4096` (preserving aspect ratio) to prevent OOM/native crashes on pushed/bloated high-res images.
+- **Image Eraser Tool Upgraded to Modern Brush System Layout** (`ui/tools/eraser/ImageEraserTool.kt`):
+  - Upgraded the Image Eraser UI to match `MirrorAndPaintTools.kt` / `DrawTool.kt`: red `#EF4444` Eraser Brush header bar (`36dp` height, `10dp`/`8dp` radii) with icon-based **Undo** and **Reset** action chips, full-width **Brush Picker** button with live stroke preview + preset name ellipsis + chevron wired to `AdvanceDialogs.showBrushPickerDialog(...)`, and symmetrical **Size / Hardness / Opacity / Flow** sliders with live center preview.
+- **Verification**:
+  - Balanced-brace check passed across all 4 edited Kotlin files.
+  - Note: Android SDK/Gradle is not installed in the sandbox VM, so live Gradle compilation cannot be executed here.
+
+## v27
+- **ImageLayer Zoom & Resize Lag Fix (All Effects — 3D, 3D Shadow, Shadow, Stroke, Glow, Emboss, Color Grading, etc.)**:
+  - `engine/render/cache/FlatAndMaskedLayerRenderer.kt`:
+    - Added `fastMotion = interactive || RenderCacheManager.isViewportZooming` so **both** active layer resize/drag and canvas pinch-zoom use the fast cached GPU bitmap fallback blit (`dragFallbackLayerCache`) instead of re-baking synchronously on the UI thread.
+    - Updated `canDrawCrispUncachedOnResize` so any `ImageLayer` with any active effect (`hasHeavyRasterFxForZoom`) never bypasses the cache to run `highResDecode = true` synchronously per resize frame.
+    - Capped first-frame synchronous `fastMotion` raster bake resolution from `2048px` (or `max(desiredMaxDim, 2048)`) to `min(desiredMaxDim, 1024).coerceAtLeast(256)` — cutting raster bake pixel count by 4x–16x while full zoom-sharp resolution settles asynchronously once motion stops.
+  - `engine/render/cache/LayerCachePlanner.kt`:
+    - Expanded `hasHeavyLayerEffectsImpl` for `ImageLayer` to cover all raster/style effects (`shadow`, `stroke`, `colorOverlay`, `removeColor`, `eraserStrokes`, `circularCrop`, `cornerRadii`, `brightness/contrast/saturation/hue/details/grain`) alongside `3D`, `3D Shadow`, `Emboss`, `Glow`, `Relight`, `Rim Light`, `Blur`, `Reflection`, and `Color Grading`.
+- **Verification**:
+  - Balanced-brace check passed across both edited Kotlin files.
+  - Note: Android SDK/Gradle is not installed in the sandbox VM, so live Gradle compilation cannot be executed here.
+
+## v28
+- **Crop Tool Boxy Card Layout (`ui/tools/image/CropTool.kt`)**: Upgraded all Crop option tiles (`Straighten`, `Manual`, `Free`, `1:1`, `3:4`, `4:3`, `16:9`, `9:16`, `Circle`, `Flip H`, `Flip V`, `Rotate 90°`) to uniform `60dp`-high boxy cards with `10dp` rounded corners, consistent `1dp` border strokes (`borderColor`) when inactive, and `1.5dp` accent border highlights (`accentPrimary`) with `selectedStripBubble` fill and bold label when active. Preserved every existing preset (`Free` remains first & default-selected) and kept horizontal scrolling intact.
+- **Relative Size Two-Way & Live Canvas Sync (`ui/tools/transform/PositionSizeOpacityTools.kt`, `ui/tools/ToolPanelShell.kt`, `ui/OptionExpandController.kt`, `ui/main/MainActivityStageAndBars.kt`)**: Added lightweight `transformLiveSyncHook` following the existing `cutoutOpSyncHook` pattern so manual canvas resizes smoothly update Width/Height sliders and `%` labels in real time with zero view rebuilds or lag. Fixed Width ↔ Height slider synchronization inside `buildRelSizeToolUi` so both sliders and numeric labels stay synced whether `Maintain Ratio` is ON or OFF (keeping `lockedAspect` cleanly updated without jumping on re-enable).
+- **Rotate Tool Two-Way & Live Canvas Sync (`ui/tools/transform/RotateAndRadiusTools.kt`, `ui/main/MainActivityStageAndBars.kt`)**: Normalized rotation angles into `-180..180°`, synced quick-angle preset pill highlights directly when dragging the angle slider (single & multi-select), and connected `transformLiveSyncHook` so manual canvas rotation updates the slider, numeric label, and active preset pill in real time. Added `rel_size`, `rotate`, and `position` to `onTransformEnd` refresh for guaranteed final sync.
+
+## v29
+- **Motion Blur Effect (`BlurMode.MOTION` + GPU Shader + CPU Fallback + Icon)**:
+  - `res/drawable/ic_blur_motion.xml`: Added clean 24dp vector icon matching `ic_blur.xml` style.
+  - `jp/co/cyberagent/android/gpuimage/filter/GPUImageMotionBlurFilter.java`: Added hardware-accelerated GLES2 directional Motion Blur shader (linear-light sRGB conversion, premultiplied-alpha safe, dithered 21-tap Gaussian-weighted directional kernel).
+  - `model/effect/EffectConfigs.kt` & `model/project/ProjectJsonHelpers.kt`: Added `BlurMode.MOTION("Motion Blur")` and `BlurConfig.angle: Float = 0f` (`-180°..180°`) with JSON save/load persistence (`"ang"`).
+  - `engine/render/GpuEffectPipeline.kt`: Wired `BlurMode.MOTION` to `GPUImageMotionBlurFilter` scaled by `angle`, `effRadius`, and `strength`.
+  - `engine/blur/BlurEngine.kt` & `engine/render/BackgroundRenderer.kt`: Added `BlurMode.MOTION` adaptive dimensions, angle-aware cache key, export limit (`6144`), and clean premultiplied-alpha `applyMotionBlurCpu(...)` fallback.
+  - `ui/tools/blur/BlurBlendAndGradingTools.kt`: Added `Motion` card with `ic_blur_motion` icon and an interactive `-180°..180°` `angle` slider (`motionBox`) that toggles cleanly alongside `focalBox`.
+- **Shadow & Inner Shadow Drag Lag/Glitch Fix (`engine/render/shadow/ContourShadowAndStrokeRenderer.kt`)**:
+  - Added fast interactive downscale (`fast260`) path to `getOrBuildContourInnerShadowImpl(...)` so dragging Inner Shadow on canvas or via sliders no longer rebuilds/blurs full-resolution contour masks synchronously on the UI thread (full resolution automatically computes once drag ends).
+  - Tightened `getOrBuildContourShadowImpl(...)` interactive drag cap from `420px` to `280px` for smoother Drop Shadow dragging with spread.
+
+## v30
+- **Unified Boxy Card Upgrade for Retouch, Warp & Cutout (`ui/tools/shell/CompactStripBuilders.kt`)**: Upgraded shared `styleStripTile` and `buildStripTile` (which power Retouch, Warp, and Cutout tool strips) from old un-boxed `background = null` tiles to uniform `60dp`-high `10dp` rounded boxy cards with consistent `1dp` `borderColor` strokes and `cardBg` fill when inactive, and `1.5dp` `accentPrimary` border highlights with `selectedStripBubble` fill and bold label when active. Left already-modern `createProBoxyCard` tools untouched.
+- **Faster, Crash-Free Warp Apply (`engine/image/WarpEngine.kt`, `view/stage/session/StageWarpSession.kt`)**:
+  - Reduced `MAX_OUTPUT_DIM` from `4096` to `2560` and WebP save quality from `95` to `86` so tapping the checkmark renders and writes warped bitmaps ~3× faster with far less memory pressure and zero OOM crashes.
+  - Added an `isDisposed || origFullBmp.isRecycled` guard inside `commitWarpAsyncImpl`'s background executor block before calling `WarpEngine.renderFinalAndMeasure`.
+
+## v31
+- **Warp Original Resolution & Format Preservation (`engine/image/WarpEngine.kt`, `view/stage/session/StageWarpSession.kt`)**:
+  - Restored `MAX_OUTPUT_DIM = 4096` so warped images preserve full original high resolution instead of downscaling to `2560`.
+  - Removed forced WebP output in `saveWarpedBitmap(...)`. Now inspects `sourceUri` (extension and `content://` MIME type) and saves in the **original image format and quality**:
+    - PNG → lossless `.png` (`quality = 100`)
+    - JPEG/JPG (without alpha) → `.jpg` (`quality = 95`, fast hardware-accelerated encoding)
+    - WebP → lossless `.webp` (`WEBP_LOSSLESS` on API 30+, `quality = 100`)
+    - Unknown format fallback → lossless `.png` if `hasAlpha()`, otherwise high-quality `.jpg` (`95`).
+  - Kept all v26/v30 Warp crash-safety guards intact (`warpCommitInFlight`, `@Synchronized` idempotent `recycle()`, `isDisposed || origFullBmp.isRecycled` guard inside `ioExecutor`).

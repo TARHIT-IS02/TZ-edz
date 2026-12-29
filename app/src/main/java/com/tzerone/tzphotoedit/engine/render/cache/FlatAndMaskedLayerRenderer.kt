@@ -66,6 +66,7 @@ internal fun TzPhotoEditRenderer.renderFlatOrCachedContentImpl(
     if (useLayerCache && !canBypassCacheForCrispZoom && shouldUseLayerCache(layer, hasOverride)) {
         val norm = normalizeLayerForCache(layer)
         val interactive = RenderCacheManager.isInteractiveDrag
+        val fastMotion = interactive || RenderCacheManager.isViewportZooming
         val cacheMaxCap = RenderPools.interactiveLayerCacheMaxDim()
         val desiredMaxDim = RenderZoomTierMath.computeCachedLayerTargetDim(
             layerWidth = norm.width,
@@ -83,12 +84,12 @@ internal fun TzPhotoEditRenderer.renderFlatOrCachedContentImpl(
             layer.rotY == 0f &&
             !isPerspectiveEnabled(layer) &&
             !isLayerMaskActive(layer) &&
-            (layer !is ImageLayer || (layer.eraserStrokes.isEmpty() && !layer.blur.enabled && !layer.emboss.enabled && !layer.removeColorEnabled)) &&
+            (layer !is ImageLayer || !hasHeavyRasterFxForZoom) &&
             layer !is DrawingLayer
-        val fbForDrag = if (interactive && !cacheHit) {
+        val fbForDrag = if (fastMotion && !cacheHit) {
             RenderPools.dragFallbackLayerCache.get(fallbackKey)?.takeIf { !it.bmp.isRecycled }
         } else null
-        if (interactive && !cacheHit) {
+        if (fastMotion && !cacheHit) {
             val fb = fbForDrag
             val fbW = fb?.normalizedLayer?.width ?: 0f
             val fbH = fb?.normalizedLayer?.height ?: 0f
@@ -146,12 +147,13 @@ internal fun TzPhotoEditRenderer.renderFlatOrCachedContentImpl(
                 }
             }
             existing
-        } else if (interactive) {
+        } else if (fastMotion) {
             if (fbForDrag != null && canDrawCrispUncachedOnResize) {
                 null
             } else {
-                val is3dRotated = layer.rotX != 0f || layer.rotY != 0f
-                val fastDim = if (is3dRotated) max(desiredMaxDim, 2048) else min(desiredMaxDim, 2048)
+                // Cap first-frame bake resolution during active resize/drag/zoom to avoid UI freezes;
+                // full zoom-sharp resolution settles asynchronously once motion stops.
+                val fastDim = min(desiredMaxDim, 1024).coerceAtLeast(256)
                 bakeLayerBitmap(context, norm, targetMaxDim = fastDim, isInteractivePreview = true)?.also {
                     RenderPools.layerRenderCache.put(cacheKey, it)
                     RenderPools.dragFallbackLayerCache.put(fallbackKey, it)
