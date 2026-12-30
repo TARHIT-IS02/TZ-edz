@@ -411,3 +411,8 @@
   - Wired `"img_eraser"` into the main top toolbar `btnUndo` / `btnRedo` handlers and `syncHistoryButtonsImpl()` identically to Shape Paint / Shape Eraser, so every image erase stroke supports instant Undo/Redo via the main toolbar buttons.
   - Cleared `vectorUndoStack` / `vectorRedoStack` in `ImageEraserTool`'s `onReset` handler.
 - Retains all v33–v39 updates (Position zero-scroll symmetrical redesign, Padding/Crop & app-wide neutral gray button highlights, Color Grading boxy cards, 3D Shadow flush alignment, 3D Transform 44dp Perspective/Oblique buttons, Adobe Illustrator-grade Blend Tool gradient/color interpolation, Reset Canvas Undo/Redo history clear, Preset BG flicker fix, stacked popup dimming, and Close Tab right-aligned Close button).
+
+## v41 — Build Fix Pass (from TZ-edz-raw-log-#11.txt)
+- **`ui/settings/SettingsCreditsDialog.kt:388`**: Fixed `Unresolved reference 'dark'` by changing `setDimAmount(if (dark) 0.62f else 0.45f)` to `setDimAmount(if (d) 0.62f else 0.45f)` matching the local variable `val d = ThemeManager.isDark(context)` declared on line 49.
+- Audited every other `setDimAmount` and `pushVectorHistorySnapshot` usage across the entire codebase.
+- Retains all v33–v40 updates intact.
