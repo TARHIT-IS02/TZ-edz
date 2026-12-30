@@ -80,13 +80,9 @@ object ColorAndGradientDialogs {
             decorView.setPadding(0, 0, 0, 0)
             addFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED)
             setWindowAnimations(com.tzerone.tzphotoedit.R.style.TzDialogWindowAnim)
-            if (isNested) {
-                clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-                setDimAmount(0f)
-            } else {
-                addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-                setDimAmount(if (ThemeManager.isDark(dialog.context)) 0.62f else 0.45f)
-            }
+            // Always dim behind every dialog (including nested/stacked dialogs) so the underlying popup darkens cleanly.
+            addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            setDimAmount(if (ThemeManager.isDark(dialog.context)) 0.62f else 0.45f)
             setGravity(Gravity.CENTER)
             setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
             setLayout(dialogW, dialogH)

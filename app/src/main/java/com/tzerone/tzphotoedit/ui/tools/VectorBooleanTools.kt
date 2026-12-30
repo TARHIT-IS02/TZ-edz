@@ -664,10 +664,18 @@ internal fun ToolPanelHost.populateVectorBooleanAndArtboardTool(
                 lateinit var distBtn: LinearLayout
                 lateinit var alignBtn: TextView
                 lateinit var revBtn: TextView
+                val presetValues = listOf(8, 12, 16, 20, 32)
+                val presetChips = ArrayList<TextView>(presetValues.size)
                 var stepsSliderRef: com.tzerone.tzphotoedit.ui.tools.SliderControl? = null
                 var distSliderRef: com.tzerone.tzphotoedit.ui.tools.SliderControl? = null
 
                 fun syncBlendModeUi() {
+                    val bActFill = if (d) Color.parseColor("#3A3A40") else Color.parseColor("#DCECE9")
+                    val bActStroke = if (d) Color.parseColor("#8A8A94") else Color.parseColor("#5FA399")
+                    val bOffFill = if (d) Color.parseColor("#262628") else ThemeManager.cardBg(false)
+                    val bOffStroke = if (d) Color.parseColor("#37363B") else ThemeManager.borderColor(false)
+                    val bFg = if (d) Color.WHITE else ThemeManager.textPrimary(false)
+
                     styleProBoxyCard(smoothBtn, active = blendMode == com.tzerone.tzphotoedit.engine.BlendToolEngine.BlendSpacingMode.SMOOTH_COLOR)
                     styleProBoxyCard(stepsBtn, active = blendMode == com.tzerone.tzphotoedit.engine.BlendToolEngine.BlendSpacingMode.SPECIFIED_STEPS)
                     styleProBoxyCard(distBtn, active = blendMode == com.tzerone.tzphotoedit.engine.BlendToolEngine.BlendSpacingMode.SPECIFIED_DISTANCE)
@@ -679,20 +687,30 @@ internal fun ToolPanelHost.populateVectorBooleanAndArtboardTool(
                         com.tzerone.tzphotoedit.engine.BlendToolEngine.BlendSpacingMode.SPECIFIED_DISTANCE ->
                             "Specified Distance: ${blendDistancePx}px (${blendTargets.size} objects)"
                     }
+                    for (i in presetValues.indices) {
+                        val isAct = blendMode == com.tzerone.tzphotoedit.engine.BlendToolEngine.BlendSpacingMode.SPECIFIED_STEPS && blendSteps == presetValues[i]
+                        presetChips[i].background = GradientDrawable().apply {
+                            setColor(if (isAct) bActFill else bOffFill)
+                            cornerRadius = dp(7).toFloat()
+                            setStroke(dp(1), if (isAct) bActStroke else bOffStroke)
+                        }
+                        presetChips[i].setTextColor(bFg)
+                    }
+                    val isAlignPath = blendOrientation == com.tzerone.tzphotoedit.engine.BlendToolEngine.BlendOrientation.ALIGN_TO_PATH
                     alignBtn.text = blendOrientation.label
                     alignBtn.background = GradientDrawable().apply {
-                        setColor(if (blendOrientation == com.tzerone.tzphotoedit.engine.BlendToolEngine.BlendOrientation.ALIGN_TO_PATH) tealColor() else ThemeManager.cardBg(d))
+                        setColor(if (isAlignPath) bActFill else bOffFill)
                         cornerRadius = dp(8).toFloat()
-                        setStroke(dp(1), if (blendOrientation == com.tzerone.tzphotoedit.engine.BlendToolEngine.BlendOrientation.ALIGN_TO_PATH) tealColor() else ThemeManager.borderColor(d))
+                        setStroke(dp(1), if (isAlignPath) bActStroke else bOffStroke)
                     }
-                    alignBtn.setTextColor(if (blendOrientation == com.tzerone.tzphotoedit.engine.BlendToolEngine.BlendOrientation.ALIGN_TO_PATH) Color.WHITE else ThemeManager.textPrimary(d))
+                    alignBtn.setTextColor(bFg)
                     revBtn.text = if (blendReverseSpine) "Reverse Spine: ON" else "Reverse Spine"
                     revBtn.background = GradientDrawable().apply {
-                        setColor(if (blendReverseSpine) tealColor() else ThemeManager.cardBg(d))
+                        setColor(if (blendReverseSpine) bActFill else bOffFill)
                         cornerRadius = dp(8).toFloat()
-                        setStroke(dp(1), if (blendReverseSpine) tealColor() else ThemeManager.borderColor(d))
+                        setStroke(dp(1), if (blendReverseSpine) bActStroke else bOffStroke)
                     }
-                    revBtn.setTextColor(if (blendReverseSpine) Color.WHITE else ThemeManager.textPrimary(d))
+                    revBtn.setTextColor(bFg)
                 }
 
                 smoothBtn = createProBoxyCard(
@@ -706,7 +724,12 @@ internal fun ToolPanelHost.populateVectorBooleanAndArtboardTool(
                     applyBlendPreview()
                     syncBlendModeUi()
                 }.apply {
-                    layoutParams = LinearLayout.LayoutParams(0, dp(60), 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) }
+                    layoutParams = LinearLayout.LayoutParams(0, dp(60), 1f).apply {
+                        leftMargin = 0
+                        rightMargin = dp(3)
+                        topMargin = dp(2)
+                        bottomMargin = dp(2)
+                    }
                 }
                 stepsBtn = createProBoxyCard(
                     iconRes = R.drawable.ic_sliders,
@@ -719,7 +742,12 @@ internal fun ToolPanelHost.populateVectorBooleanAndArtboardTool(
                     applyBlendPreview()
                     syncBlendModeUi()
                 }.apply {
-                    layoutParams = LinearLayout.LayoutParams(0, dp(60), 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) }
+                    layoutParams = LinearLayout.LayoutParams(0, dp(60), 1f).apply {
+                        leftMargin = dp(3)
+                        rightMargin = dp(3)
+                        topMargin = dp(2)
+                        bottomMargin = dp(2)
+                    }
                 }
                 distBtn = createProBoxyCard(
                     iconRes = R.drawable.ic_position,
@@ -732,7 +760,12 @@ internal fun ToolPanelHost.populateVectorBooleanAndArtboardTool(
                     applyBlendPreview()
                     syncBlendModeUi()
                 }.apply {
-                    layoutParams = LinearLayout.LayoutParams(0, dp(60), 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) }
+                    layoutParams = LinearLayout.LayoutParams(0, dp(60), 1f).apply {
+                        leftMargin = dp(3)
+                        rightMargin = 0
+                        topMargin = dp(2)
+                        bottomMargin = dp(2)
+                    }
                 }
                 modeRow.addView(smoothBtn)
                 modeRow.addView(stepsBtn)
@@ -748,20 +781,15 @@ internal fun ToolPanelHost.populateVectorBooleanAndArtboardTool(
                         LinearLayout.LayoutParams.WRAP_CONTENT
                     ).apply { bottomMargin = dp(6) }
                 }
-                for (preset in listOf(8, 12, 16, 20, 32)) {
-                    presetRow.addView(TextView(context).apply {
+                for ((pIdx, preset) in presetValues.withIndex()) {
+                    val chip = TextView(context).apply {
                         text = "$preset"
                         textSize = 11.5f
                         typeface = Typeface.DEFAULT_BOLD
                         gravity = Gravity.CENTER
-                        setTextColor(ThemeManager.textPrimary(d))
-                        background = GradientDrawable().apply {
-                            setColor(ThemeManager.cardBg(d))
-                            cornerRadius = dp(7).toFloat()
-                            setStroke(dp(1), ThemeManager.borderColor(d))
-                        }
-                        layoutParams = LinearLayout.LayoutParams(0, dp(30), 1f).apply {
-                            setMargins(dp(2), 0, dp(2), 0)
+                        layoutParams = LinearLayout.LayoutParams(0, dp(32), 1f).apply {
+                            leftMargin = if (pIdx == 0) 0 else dp(2)
+                            rightMargin = if (pIdx == presetValues.lastIndex) 0 else dp(2)
                         }
                         setOnClickListener {
                             blendSteps = preset
@@ -770,7 +798,9 @@ internal fun ToolPanelHost.populateVectorBooleanAndArtboardTool(
                             applyBlendPreview()
                             syncBlendModeUi()
                         }
-                    })
+                    }
+                    presetChips.add(chip)
+                    presetRow.addView(chip)
                 }
                 left.addView(presetRow)
 

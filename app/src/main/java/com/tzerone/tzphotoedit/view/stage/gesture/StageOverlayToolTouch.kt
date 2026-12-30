@@ -1208,6 +1208,7 @@ internal fun CanvasStageView.handleBitmapEraserTouchImpl(event: MotionEvent, px:
         MotionEvent.ACTION_DOWN -> {
             RenderCacheManager.setInteractiveDrag(true)
             onDrawingActiveChanged?.invoke(true)
+            pushVectorHistorySnapshot(project)
             currentEraserSeed = (currentEraserSeed + 1).coerceAtLeast(1)
             activeEraserPoints.clear()
             activeEraserPoints.add(np)

@@ -409,16 +409,35 @@ internal fun ToolPanelHost.buildColorGradingToolUi(body: LinearLayout, isGlobalE
         presetHs.addView(presetRow)
         content.addView(presetHs)
 
-        // Clean segmented wheel switcher (no heavy box around sliders)
+        fun makeSectionCard(title: String): LinearLayout {
+            val card = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                background = GradientDrawable().apply {
+                    setColor(ThemeManager.panelSecondaryBg(d))
+                    cornerRadius = dp(14).toFloat()
+                    setStroke(dp(1), ThemeManager.borderColor(d))
+                }
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { setMargins(0, dp(4), 0, dp(6)) }
+            }
+            card.addView(TextView(context).apply {
+                text = title
+                textSize = 13f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(ThemeManager.textPrimary(d))
+                setPadding(dp(2), dp(2), 0, dp(6))
+            })
+            content.addView(card)
+            return card
+        }
+
+        val wheelsCard = makeSectionCard("Color Wheels")
         val wheelRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = GradientDrawable().apply {
-                setColor(ThemeManager.panelSecondaryBg(d))
-                cornerRadius = dp(8).toFloat()
-                setStroke(dp(1), ThemeManager.borderColor(d))
-            }
-            setPadding(dp(3), dp(3), dp(3), dp(3))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -427,14 +446,14 @@ internal fun ToolPanelHost.buildColorGradingToolUi(body: LinearLayout, isGlobalE
                 bottomMargin = dp(8)
             }
         }
-        content.addView(wheelRow)
+        wheelsCard.addView(wheelRow)
 
         // Rainbow hue spectrum preview bar above wheel hue slider
         val hueSpectrum = View(context).apply {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 dp(8)
-            ).apply { setMargins(dp(4), dp(2), dp(4), dp(4)) }
+            ).apply { setMargins(0, dp(2), 0, dp(4)) }
             background = GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
                 intArrayOf(
@@ -448,7 +467,7 @@ internal fun ToolPanelHost.buildColorGradingToolUi(body: LinearLayout, isGlobalE
                 )
             ).apply { cornerRadius = dp(4).toFloat() }
         }
-        content.addView(hueSpectrum)
+        wheelsCard.addView(hueSpectrum)
 
         fun wheelHue(cfg: ColorGradingConfig, w: Int): Int = when (w) {
             0 -> cfg.shadowHue
@@ -485,8 +504,7 @@ internal fun ToolPanelHost.buildColorGradingToolUi(body: LinearLayout, isGlobalE
         lateinit var fadeCtrl: SliderControl
         lateinit var rebuildWheelsRef: () -> Unit
 
-        // Standard flat sliders directly inside content (matching all other tools)
-        hueCtrl = addTzPhotoEditSlider(content, "wheel hue", 0, 360, wheelHue(initialCg, selectedWheel), { "${it}°" }) { v ->
+        hueCtrl = addTzPhotoEditSlider(wheelsCard, "wheel hue", 0, 360, wheelHue(initialCg, selectedWheel), { "${it}°" }) { v ->
             applyCgUpdate { c ->
                 when (selectedWheel) {
                     0 -> c.copy(enabled = true, shadowHue = v)
@@ -496,7 +514,7 @@ internal fun ToolPanelHost.buildColorGradingToolUi(body: LinearLayout, isGlobalE
             }
             rebuildWheelsRef()
         }
-        satCtrl = addTzPhotoEditSlider(content, "wheel saturation", 0, 100, wheelSat(initialCg, selectedWheel), { "$it%" }) { v ->
+        satCtrl = addTzPhotoEditSlider(wheelsCard, "wheel saturation", 0, 100, wheelSat(initialCg, selectedWheel), { "$it%" }) { v ->
             applyCgUpdate { c ->
                 when (selectedWheel) {
                     0 -> c.copy(enabled = true, shadowSat = v)
@@ -506,7 +524,7 @@ internal fun ToolPanelHost.buildColorGradingToolUi(body: LinearLayout, isGlobalE
             }
             rebuildWheelsRef()
         }
-        lumCtrl = addTzPhotoEditSlider(content, "wheel luminance", -100, 100, wheelLum(initialCg, selectedWheel), { "$it" }) { v ->
+        lumCtrl = addTzPhotoEditSlider(wheelsCard, "wheel luminance", -100, 100, wheelLum(initialCg, selectedWheel), { "$it" }) { v ->
             applyCgUpdate { c ->
                 when (selectedWheel) {
                     0 -> c.copy(enabled = true, shadowLum = v)
@@ -517,31 +535,23 @@ internal fun ToolPanelHost.buildColorGradingToolUi(body: LinearLayout, isGlobalE
             rebuildWheelsRef()
         }
 
-        // Subtle horizontal divider before Tone & Balance sliders
-        content.addView(View(context).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(1)
-            ).apply { setMargins(dp(4), dp(8), dp(4), dp(6)) }
-            setBackgroundColor(ThemeManager.dividerColor(d))
-        })
-
-        balanceCtrl = addTzPhotoEditSlider(content, "balance", -100, 100, initialCg.balance.coerceIn(-100, 100), { "$it" }) { v ->
+        val toneCard = makeSectionCard("Tone & Balance")
+        balanceCtrl = addTzPhotoEditSlider(toneCard, "balance", -100, 100, initialCg.balance.coerceIn(-100, 100), { "$it" }) { v ->
             applyCgUpdate { it.copy(enabled = true, balance = v) }
         }
-        blendingCtrl = addTzPhotoEditSlider(content, "blending", 0, 100, initialCg.blending.coerceIn(0, 100), { "$it%" }) { v ->
+        blendingCtrl = addTzPhotoEditSlider(toneCard, "blending", 0, 100, initialCg.blending.coerceIn(0, 100), { "$it%" }) { v ->
             applyCgUpdate { it.copy(enabled = true, blending = v) }
         }
-        tempCtrl = addTzPhotoEditSlider(content, "temperature", -100, 100, initialCg.temperature.coerceIn(-100, 100), { "$it" }) { v ->
+        tempCtrl = addTzPhotoEditSlider(toneCard, "temperature", -100, 100, initialCg.temperature.coerceIn(-100, 100), { "$it" }) { v ->
             applyCgUpdate { it.copy(enabled = true, temperature = v) }
         }
-        tintCtrl = addTzPhotoEditSlider(content, "tint", -100, 100, initialCg.tint.coerceIn(-100, 100), { "$it" }) { v ->
+        tintCtrl = addTzPhotoEditSlider(toneCard, "tint", -100, 100, initialCg.tint.coerceIn(-100, 100), { "$it" }) { v ->
             applyCgUpdate { it.copy(enabled = true, tint = v) }
         }
-        vibranceCtrl = addTzPhotoEditSlider(content, "vibrance", -100, 100, initialCg.vibrance.coerceIn(-100, 100), { "$it" }) { v ->
+        vibranceCtrl = addTzPhotoEditSlider(toneCard, "vibrance", -100, 100, initialCg.vibrance.coerceIn(-100, 100), { "$it" }) { v ->
             applyCgUpdate { it.copy(enabled = true, vibrance = v) }
         }
-        fadeCtrl = addTzPhotoEditSlider(content, "fade", 0, 100, initialCg.fade.coerceIn(0, 100), { "$it%" }) { v ->
+        fadeCtrl = addTzPhotoEditSlider(toneCard, "fade", 0, 100, initialCg.fade.coerceIn(0, 100), { "$it%" }) { v ->
             applyCgUpdate { it.copy(enabled = true, fade = v) }
         }
 
@@ -573,9 +583,14 @@ internal fun ToolPanelHost.buildColorGradingToolUi(body: LinearLayout, isGlobalE
                     setPadding(dp(8), dp(7), dp(8), dp(7))
                     layoutParams = LinearLayout.LayoutParams(
                         0,
-                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        dp(36),
                         1f
-                    ).apply { setMargins(dp(3), dp(2), dp(3), dp(2)) }
+                    ).apply {
+                        leftMargin = if (idx == 0) 0 else dp(3)
+                        rightMargin = if (idx == 2) 0 else dp(3)
+                        topMargin = dp(2)
+                        bottomMargin = dp(2)
+                    }
                     addView(View(context).apply {
                         layoutParams = LinearLayout.LayoutParams(dp(12), dp(12)).apply { marginEnd = dp(5) }
                         background = GradientDrawable().apply {

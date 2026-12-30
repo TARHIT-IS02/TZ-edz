@@ -422,20 +422,16 @@ internal fun ToolPanelHost.buildCutoutToolUi(body: LinearLayout) {
                 val active = canvasStage.cutoutOp == opVal
                 val iconView = tileBox.getChildAt(0) as? ImageView
                 val labelView = tileBox.getChildAt(1) as? TextView
-                val fill = if (d) {
-                    Color.parseColor("#262628")
-                } else {
-                    if (active) ThemeManager.accentSoftBg(false) else ThemeManager.cardElevatedBg(false)
-                }
-                val strokeColor = if (d) {
-                    if (active) accent else Color.parseColor("#37363B")
-                } else {
-                    if (active) accent else ThemeManager.borderColor(false)
-                }
+                val actFill = if (d) Color.parseColor("#3A3A40") else Color.parseColor("#DCECE9")
+                val actStroke = if (d) Color.parseColor("#8A8A94") else Color.parseColor("#5FA399")
+                val offFill = if (d) Color.parseColor("#262628") else ThemeManager.cardElevatedBg(false)
+                val offStroke = if (d) Color.parseColor("#37363B") else ThemeManager.borderColor(false)
+                val fill = if (active) actFill else offFill
+                val strokeColor = if (active) actStroke else offStroke
                 val fg = if (d) {
                     if (active) Color.WHITE else Color.parseColor("#F2F2F4")
                 } else {
-                    if (active) accent else ThemeManager.textPrimary(false)
+                    ThemeManager.textPrimary(false)
                 }
                 iconView?.setColorFilter(fg)
                 labelView?.setTextColor(fg)

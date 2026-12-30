@@ -147,33 +147,34 @@ internal fun ToolPanelHost.buildPaddingToolUi(body: LinearLayout, sel: CanvasLay
             val curPad = readPad(getTargetLayers().firstOrNull() ?: getSelectedLayer() ?: target)
             val allEqual = curPad.top == curPad.bottom && curPad.bottom == curPad.left && curPad.left == curPad.right
             val activeVal = if (allEqual && curPad.enabled) curPad.top.roundToInt() else -1
+            val actFill = if (d) Color.parseColor("#3A3A40") else Color.parseColor("#DCECE9")
+            val actStroke = if (d) Color.parseColor("#8A8A94") else Color.parseColor("#5FA399")
+            val offFill = if (d) Color.parseColor("#262628") else ThemeManager.cardElevatedBg(false)
+            val offStroke = if (d) Color.parseColor("#37363B") else ThemeManager.borderColor(false)
+            val fg = if (d) Color.WHITE else ThemeManager.textPrimary(false)
             for (i in presetValues.indices) {
                 val isAct = presetValues[i] == activeVal
                 presetBtns[i].background = GradientDrawable().apply {
-                    setColor(
-                        if (isAct) ThemeManager.accentSoftBg(d)
-                        else ThemeManager.cardElevatedBg(d)
-                    )
+                    setColor(if (isAct) actFill else offFill)
                     cornerRadius = dp(9).toFloat()
-                    setStroke(
-                        dp(1),
-                        if (isAct) lockAccentBlue else ThemeManager.borderColor(d)
-                    )
+                    setStroke(dp(1), if (isAct) actStroke else offStroke)
                 }
-                presetBtns[i].setTextColor(
-                    if (isAct) (if (d) Color.WHITE else lockAccentBlue)
-                    else ThemeManager.textPrimary(d)
-                )
+                presetBtns[i].setTextColor(fg)
             }
         }
 
         fun styleModeBtn(btn: TextView, active: Boolean) {
+            val actFill = if (d) Color.parseColor("#3A3A40") else Color.parseColor("#DCECE9")
+            val actStroke = if (d) Color.parseColor("#8A8A94") else Color.parseColor("#5FA399")
+            val offFill = if (d) Color.parseColor("#262628") else ThemeManager.cardElevatedBg(false)
+            val offStroke = if (d) Color.parseColor("#37363B") else ThemeManager.borderColor(false)
+            val fg = if (d) Color.WHITE else ThemeManager.textPrimary(false)
             btn.background = GradientDrawable().apply {
-                setColor(if (active) ThemeManager.accentSoftBg(d) else ThemeManager.cardElevatedBg(d))
+                setColor(if (active) actFill else offFill)
                 cornerRadius = dp(10).toFloat()
-                setStroke(dp(1.2f.toInt().coerceAtLeast(1)), if (active) lockAccentBlue else ThemeManager.borderColor(d))
+                setStroke(dp(1), if (active) actStroke else offStroke)
             }
-            btn.setTextColor(if (active) (if (d) Color.WHITE else lockAccentBlue) else ThemeManager.textPrimary(d))
+            btn.setTextColor(fg)
             btn.typeface = if (active) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
         }
 

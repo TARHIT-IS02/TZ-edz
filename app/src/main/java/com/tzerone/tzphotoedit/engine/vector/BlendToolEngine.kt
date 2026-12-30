@@ -5,6 +5,8 @@ import com.tzerone.tzphotoedit.model.ArrowLayer
 import com.tzerone.tzphotoedit.model.BezierLayer
 import com.tzerone.tzphotoedit.model.CanvasLayer
 import com.tzerone.tzphotoedit.model.FillType
+import com.tzerone.tzphotoedit.model.GradientFill
+import com.tzerone.tzphotoedit.model.GradientStop
 import com.tzerone.tzphotoedit.model.LayerContainerKind
 import com.tzerone.tzphotoedit.model.LayerGroup
 import com.tzerone.tzphotoedit.model.MediaImportHelper
@@ -16,12 +18,14 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.floor
 import kotlin.math.hypot
+import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
  * Pure Kotlin Adobe Illustrator-style Blend Tool (W) engine.
  * Supports all 3 Illustrator Spacing modes (Smooth Color, Specified Steps, Specified Distance),
- * Orientation (Align to Page / Align to Path), and Reverse Spine stacking order.
+ * Orientation (Align to Page / Align to Path), Reverse Spine stacking order,
+ * and full true Gradient <-> Gradient, Gradient <-> Color, and Color <-> Color interpolation.
  */
 object BlendToolEngine {
 
@@ -132,14 +136,43 @@ object BlendToolEngine {
         return project.copy(layers = newLayers, layerGroups = updatedGroups) to generatedIds
     }
 
-    private fun computeSmoothColorSteps(a: CanvasLayer, b: CanvasLayer): Int {
-        val cA = extractPrimaryColor(a)
-        val cB = extractPrimaryColor(b)
+    private fun colorDistance(cA: Int, cB: Int): Float {
         val dr = abs(Color.red(cA) - Color.red(cB)).toFloat()
         val dg = abs(Color.green(cA) - Color.green(cB)).toFloat()
         val db = abs(Color.blue(cA) - Color.blue(cB)).toFloat()
-        val dist = hypot(dr, hypot(dg, db))
+        return hypot(dr, hypot(dg, db))
+    }
+
+    private fun computeSmoothColorSteps(a: CanvasLayer, b: CanvasLayer): Int {
+        val fillA = extractEffectiveFillType(a)
+        val fillB = extractEffectiveFillType(b)
+        val dist = if (fillA == FillType.GRADIENT || fillB == FillType.GRADIENT) {
+            val gA = if (fillA == FillType.GRADIENT) extractGradient(a) else solidToGradient(extractPrimaryColor(a), extractGradient(b))
+            val gB = if (fillB == FillType.GRADIENT) extractGradient(b) else solidToGradient(extractPrimaryColor(b), extractGradient(a))
+            val offsets = mergedStopOffsets(gA, gB)
+            var maxD = 0f
+            for (off in offsets) {
+                val c1 = sampleGradientColor(gA, off)
+                val c2 = sampleGradientColor(gB, off)
+                maxD = max(maxD, colorDistance(c1, c2))
+            }
+            maxD
+        } else {
+            colorDistance(extractPrimaryColor(a), extractPrimaryColor(b))
+        }
         return (dist / 6.5f).roundToInt().coerceIn(8, 96)
+    }
+
+    private fun extractEffectiveFillType(layer: CanvasLayer): FillType = when (layer) {
+        is ShapeLayer -> layer.effectiveFillType()
+        is TextLayer -> layer.effectiveFillType()
+        else -> FillType.COLOR
+    }
+
+    private fun extractGradient(layer: CanvasLayer): GradientFill = when (layer) {
+        is ShapeLayer -> layer.gradient
+        is TextLayer -> layer.gradient
+        else -> GradientFill()
     }
 
     private fun extractPrimaryColor(layer: CanvasLayer): Int {
@@ -168,6 +201,157 @@ object BlendToolEngine {
         return a + delta * t
     }
 
+    private fun normalizedStops(g: GradientFill): List<GradientStop> {
+        val raw = g.stops
+            .map { GradientStop(it.offset.coerceIn(0f, 1f), it.color) }
+            .sortedBy { it.offset }
+        return when {
+            raw.isEmpty() -> listOf(GradientStop(0f, Color.WHITE), GradientStop(1f, Color.BLACK))
+            raw.size == 1 -> listOf(GradientStop(0f, raw[0].color), GradientStop(1f, raw[0].color))
+            else -> raw
+        }
+    }
+
+    private fun sampleGradientColor(g: GradientFill, offset: Float): Int {
+        val stops = normalizedStops(g)
+        val x = offset.coerceIn(0f, 1f)
+        if (x <= stops.first().offset) return stops.first().color
+        if (x >= stops.last().offset) return stops.last().color
+        for (i in 0 until stops.lastIndex) {
+            val s0 = stops[i]
+            val s1 = stops[i + 1]
+            if (x <= s1.offset) {
+                val span = (s1.offset - s0.offset).coerceAtLeast(0.0001f)
+                val localT = ((x - s0.offset) / span).coerceIn(0f, 1f)
+                return lerpColor(s0.color, s1.color, localT)
+            }
+        }
+        return stops.last().color
+    }
+
+    private fun mergedStopOffsets(a: GradientFill, b: GradientFill): List<Float> {
+        val all = ArrayList<Float>()
+        all.add(0f)
+        all.add(1f)
+        normalizedStops(a).forEach { all.add(it.offset) }
+        normalizedStops(b).forEach { all.add(it.offset) }
+        all.sort()
+        val deduped = ArrayList<Float>(all.size)
+        for (v in all) {
+            if (deduped.isEmpty() || abs(v - deduped.last()) > 0.002f) {
+                deduped.add(v.coerceIn(0f, 1f))
+            }
+        }
+        if (deduped.first() > 0f) deduped.add(0, 0f)
+        if (deduped.last() < 1f) deduped.add(1f)
+        return deduped
+    }
+
+    private fun solidToGradient(solidColor: Int, reference: GradientFill): GradientFill {
+        val stops = normalizedStops(reference).map { GradientStop(it.offset, solidColor) }
+        return reference.copy(stops = stops)
+    }
+
+    private fun lerpNullableFloat(a: Float?, b: Float?, t: Float): Float? {
+        return when {
+            a != null && b != null -> lerp(a, b, t)
+            a != null -> a
+            else -> b
+        }
+    }
+
+    private fun lerpGradient(a: GradientFill, b: GradientFill, t: Float): GradientFill {
+        val offsets = mergedStopOffsets(a, b)
+        val mergedStops = offsets.map { off ->
+            GradientStop(
+                offset = off,
+                color = lerpColor(sampleGradientColor(a, off), sampleGradientColor(b, off), t)
+            )
+        }
+        return GradientFill(
+            type = if (t < 0.5f) a.type else b.type,
+            angle = lerpAngleDeg(a.angle, b.angle, t),
+            stops = mergedStops,
+            startX = lerpNullableFloat(a.startX, b.startX, t),
+            startY = lerpNullableFloat(a.startY, b.startY, t),
+            endX = lerpNullableFloat(a.endX, b.endX, t),
+            endY = lerpNullableFloat(a.endY, b.endY, t)
+        )
+    }
+
+    private data class BlendedFill(
+        val fillType: FillType,
+        val colorEnabled: Boolean,
+        val color: Int,
+        val gradient: GradientFill
+    )
+
+    private fun interpolateFill(
+        typeA: FillType,
+        colorA: Int,
+        gradA: GradientFill,
+        typeB: FillType,
+        colorB: Int,
+        gradB: GradientFill,
+        t: Float
+    ): BlendedFill {
+        val hasA = typeA != FillType.NONE
+        val hasB = typeB != FillType.NONE
+        if (!hasA && !hasB) {
+            return BlendedFill(FillType.NONE, false, colorA, gradA)
+        }
+        val aIsGrad = typeA == FillType.GRADIENT
+        val bIsGrad = typeB == FillType.GRADIENT
+        return when {
+            aIsGrad && bIsGrad -> {
+                val nGrad = lerpGradient(gradA, gradB, t)
+                val midColor = sampleGradientColor(nGrad, 0.5f)
+                BlendedFill(FillType.GRADIENT, true, midColor, nGrad)
+            }
+            aIsGrad && !bIsGrad -> {
+                val targetGrad = if (hasB) solidToGradient(colorB, gradA) else gradA
+                val nGrad = lerpGradient(gradA, targetGrad, t)
+                val midColor = sampleGradientColor(nGrad, 0.5f)
+                BlendedFill(FillType.GRADIENT, true, midColor, nGrad)
+            }
+            !aIsGrad && bIsGrad -> {
+                val startGrad = if (hasA) solidToGradient(colorA, gradB) else gradB
+                val nGrad = lerpGradient(startGrad, gradB, t)
+                val midColor = sampleGradientColor(nGrad, 0.5f)
+                BlendedFill(FillType.GRADIENT, true, midColor, nGrad)
+            }
+            else -> {
+                val cA = if (hasA) colorA else colorB
+                val cB = if (hasB) colorB else colorA
+                val nColor = lerpColor(cA, cB, t)
+                BlendedFill(FillType.COLOR, true, nColor, gradA)
+            }
+        }
+    }
+
+    private fun resolveStrokeColor(
+        enabledA: Boolean,
+        colorA: Int,
+        enabledB: Boolean,
+        colorB: Int,
+        t: Float
+    ): Int = when {
+        enabledA && enabledB -> lerpColor(colorA, colorB, t)
+        enabledA -> colorA
+        enabledB -> colorB
+        else -> colorA
+    }
+
+    private fun interpolateCornerRadii(a: ShapeLayer, b: ShapeLayer, t: Float): Pair<Int, List<Float>?> {
+        val rA = a.cornerRadii?.takeIf { it.size == 4 }
+            ?: List(4) { a.cornerRadius.toFloat() }
+        val rB = b.cornerRadii?.takeIf { it.size == 4 }
+            ?: List(4) { b.cornerRadius.toFloat() }
+        val blended = List(4) { idx -> lerp(rA[idx], rB[idx], t).coerceIn(0f, 100f) }
+        val avg = (blended.sum() / 4f).roundToInt().coerceIn(0, 100)
+        return avg to if (blended.any { it > 0.01f }) blended else null
+    }
+
     private fun interpolateLayer(
         a: CanvasLayer,
         b: CanvasLayer,
@@ -189,13 +373,22 @@ object BlendToolEngine {
 
         return when {
             a is ShapeLayer && b is ShapeLayer -> {
-                val nColor = lerpColor(a.effectiveFillColor(), b.effectiveFillColor(), t)
+                val fill = interpolateFill(
+                    typeA = a.effectiveFillType(),
+                    colorA = a.effectiveFillColor(),
+                    gradA = a.gradient,
+                    typeB = b.effectiveFillType(),
+                    colorB = b.effectiveFillColor(),
+                    gradB = b.gradient,
+                    t = t
+                )
                 val nFillOp = lerp(a.fillOpacity.toFloat(), b.fillOpacity.toFloat(), t).roundToInt().coerceIn(0, 100)
-                val nCr = lerp(a.cornerRadius.toFloat(), b.cornerRadius.toFloat(), t).roundToInt().coerceIn(0, 100)
-                val nStrokeW = lerp(a.stroke.width, b.stroke.width, t).coerceAtLeast(0f)
-                val nStrokeC = lerpColor(a.stroke.color, b.stroke.color, t)
-                val nStrokeOn = a.stroke.enabled || b.stroke.enabled
-                val nFillOn = a.effectiveFillType() != FillType.NONE || b.effectiveFillType() != FillType.NONE
+                val (nCr, nRadii) = interpolateCornerRadii(a, b, t)
+                val wA = if (a.stroke.enabled) a.stroke.width else 0f
+                val wB = if (b.stroke.enabled) b.stroke.width else 0f
+                val nStrokeW = lerp(wA, wB, t).coerceAtLeast(0f)
+                val nStrokeC = resolveStrokeColor(a.stroke.enabled, a.stroke.color, b.stroke.enabled, b.stroke.color, t)
+                val nStrokeOn = (a.stroke.enabled || b.stroke.enabled) && nStrokeW > 0f
                 a.copy(
                     id = newId,
                     name = newName,
@@ -206,14 +399,15 @@ object BlendToolEngine {
                     rotation = nRot,
                     opacity = nOp,
                     cornerRadius = nCr,
-                    cornerRadii = if (nCr > 0) listOf(nCr.toFloat(), nCr.toFloat(), nCr.toFloat(), nCr.toFloat()) else null,
-                    fillType = if (nFillOn) FillType.COLOR else FillType.NONE,
-                    colorEnabled = nFillOn,
-                    color = nColor,
-                    gradient = a.gradient,
+                    cornerRadii = nRadii,
+                    cornerEnabled = if (t < 0.5f) a.cornerEnabled else b.cornerEnabled,
+                    fillType = fill.fillType,
+                    colorEnabled = fill.colorEnabled,
+                    color = fill.color,
+                    gradient = fill.gradient,
                     fillOpacity = nFillOp,
                     stroke = a.stroke.copy(
-                        enabled = nStrokeOn && nStrokeW > 0f,
+                        enabled = nStrokeOn,
                         color = nStrokeC,
                         width = nStrokeW
                     ),
@@ -222,8 +416,10 @@ object BlendToolEngine {
             }
             a is BezierLayer && b is BezierLayer -> {
                 val nColor = lerpColor(a.color, b.color, t)
-                val nStrokeC = lerpColor(a.stroke.color, b.stroke.color, t)
-                val nStrokeW = lerp(a.stroke.width, b.stroke.width, t).coerceAtLeast(0.5f)
+                val wA = if (a.stroke.enabled) a.stroke.width else 0f
+                val wB = if (b.stroke.enabled) b.stroke.width else 0f
+                val nStrokeW = lerp(wA, wB, t).coerceAtLeast(0f)
+                val nStrokeC = resolveStrokeColor(a.stroke.enabled, a.stroke.color, b.stroke.enabled, b.stroke.color, t)
                 val sameCount = a.anchors.size == b.anchors.size && a.anchors.isNotEmpty()
                 val nAnchors = if (sameCount) {
                     a.anchors.indices.map { idx ->
@@ -253,7 +449,7 @@ object BlendToolEngine {
                     anchors = nAnchors,
                     color = nColor,
                     stroke = a.stroke.copy(
-                        enabled = a.stroke.enabled || b.stroke.enabled,
+                        enabled = (a.stroke.enabled || b.stroke.enabled) && nStrokeW > 0f,
                         color = nStrokeC,
                         width = nStrokeW
                     ),
@@ -262,6 +458,10 @@ object BlendToolEngine {
             }
             a is ArrowLayer && b is ArrowLayer -> {
                 val nColor = lerpColor(a.color, b.color, t)
+                val wA = if (a.stroke.enabled) a.stroke.width else 0f
+                val wB = if (b.stroke.enabled) b.stroke.width else 0f
+                val nStrokeW = lerp(wA, wB, t).coerceAtLeast(0f)
+                val nStrokeC = resolveStrokeColor(a.stroke.enabled, a.stroke.color, b.stroke.enabled, b.stroke.color, t)
                 a.copy(
                     id = newId,
                     name = newName,
@@ -275,14 +475,27 @@ object BlendToolEngine {
                     headSize = lerp(a.headSize, b.headSize, t).coerceAtLeast(2f),
                     color = nColor,
                     stroke = a.stroke.copy(
-                        enabled = a.stroke.enabled || b.stroke.enabled,
-                        color = lerpColor(a.stroke.color, b.stroke.color, t),
-                        width = lerp(a.stroke.width, b.stroke.width, t).coerceAtLeast(0f)
+                        enabled = (a.stroke.enabled || b.stroke.enabled) && nStrokeW > 0f,
+                        color = nStrokeC,
+                        width = nStrokeW
                     ),
                     groupId = null
                 )
             }
             a is TextLayer && b is TextLayer -> {
+                val fill = interpolateFill(
+                    typeA = a.effectiveFillType(),
+                    colorA = a.effectiveFillColor(),
+                    gradA = a.gradient,
+                    typeB = b.effectiveFillType(),
+                    colorB = b.effectiveFillColor(),
+                    gradB = b.gradient,
+                    t = t
+                )
+                val wA = if (a.stroke.enabled) a.stroke.width else 0f
+                val wB = if (b.stroke.enabled) b.stroke.width else 0f
+                val nStrokeW = lerp(wA, wB, t).coerceAtLeast(0f)
+                val nStrokeC = resolveStrokeColor(a.stroke.enabled, a.stroke.color, b.stroke.enabled, b.stroke.color, t)
                 a.copy(
                     id = newId,
                     name = newName,
@@ -291,11 +504,14 @@ object BlendToolEngine {
                     rotation = nRot,
                     opacity = nOp,
                     fontSize = lerp(a.fontSize, b.fontSize, t).coerceAtLeast(6f),
-                    color = lerpColor(a.effectiveFillColor(), b.effectiveFillColor(), t),
+                    fillType = fill.fillType,
+                    colorEnabled = fill.colorEnabled,
+                    color = fill.color,
+                    gradient = fill.gradient,
                     stroke = a.stroke.copy(
-                        enabled = a.stroke.enabled || b.stroke.enabled,
-                        color = lerpColor(a.stroke.color, b.stroke.color, t),
-                        width = lerp(a.stroke.width, b.stroke.width, t).coerceAtLeast(0f)
+                        enabled = (a.stroke.enabled || b.stroke.enabled) && nStrokeW > 0f,
+                        color = nStrokeC,
+                        width = nStrokeW
                     ),
                     groupId = null
                 )

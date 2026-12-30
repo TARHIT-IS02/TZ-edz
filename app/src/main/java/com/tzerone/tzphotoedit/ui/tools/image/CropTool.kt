@@ -50,15 +50,16 @@ internal fun ToolPanelHost.buildCropToolUi(body: LinearLayout, isImageLayer: Boo
     )
 
     fun styleOptTile(tile: OptTile, selected: Boolean) {
-        val strokeW = if (selected) (dp(1) * 3 / 2).coerceAtLeast(2) else dp(1).coerceAtLeast(1)
-        val strokeColor = if (selected) ThemeManager.accentPrimary(d) else ThemeManager.borderColor(d)
-        val bgColor = if (selected) ThemeManager.selectedStripBubble(d) else ThemeManager.cardBg(d)
+        val actFill = if (d) Color.parseColor("#3A3A40") else Color.parseColor("#DCECE9")
+        val actStroke = if (d) Color.parseColor("#8A8A94") else Color.parseColor("#5FA399")
+        val offFill = if (d) Color.parseColor("#262628") else ThemeManager.cardBg(false)
+        val offStroke = if (d) Color.parseColor("#37363B") else ThemeManager.borderColor(false)
         tile.root.background = GradientDrawable().apply {
-            setColor(bgColor)
+            setColor(if (selected) actFill else offFill)
             cornerRadius = dp(10).toFloat()
-            setStroke(strokeW, strokeColor)
+            setStroke(dp(1), if (selected) actStroke else offStroke)
         }
-        val tint = if (selected) selectedTint else inactiveTint
+        val tint = if (selected) (if (d) Color.WHITE else ThemeManager.textPrimary(false)) else inactiveTint
         tile.icon.setColorFilter(tint)
         tile.label.setTextColor(tint)
         tile.label.typeface = if (selected) Typeface.DEFAULT_BOLD else Typeface.DEFAULT

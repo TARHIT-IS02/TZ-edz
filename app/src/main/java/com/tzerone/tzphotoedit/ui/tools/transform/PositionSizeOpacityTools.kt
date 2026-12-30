@@ -21,7 +21,7 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 internal fun ToolPanelHost.buildPositionToolUi(body: LinearLayout, sel: CanvasLayer?): Boolean {
-    val l = getTargetLayers().firstOrNull() ?: sel ?: return true
+    if (getTargetLayers().isEmpty() && sel == null) return true
     var step = 7
     buildPopupShell(
         body = body,
@@ -29,40 +29,171 @@ internal fun ToolPanelHost.buildPositionToolUi(body: LinearLayout, sel: CanvasLa
         onReset = null
     ) { left ->
         step = step.coerceIn(1, 50)
-        addTzPhotoEditSlider(left, "move by", 1, 50, step, { "${it}px" }) { step = it }
-        val btnRow = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+        val d = isDark()
+        val minStep = 1
+        val maxStep = 50
+        val range = maxStep - minStep
+        var programmaticSync = false
+
+        val sliderBlock = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            isClickable = true
+            isFocusable = false
+            isSoundEffectsEnabled = false
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             )
-            setPadding(0, dp(8), 0, dp(2))
+            setPadding(0, 0, 0, 0)
         }
-        fun addPosBox(iconRes: Int, onClick: () -> Unit) {
+
+        val labelRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            isClickable = true
+            isSoundEffectsEnabled = false
+            setPadding(dp(2), 0, dp(2), dp(4))
+        }
+        val tvLabel = TextView(context).apply {
+            text = "move by : "
+            textSize = 12f
+            includeFontPadding = false
+            setTextColor(ThemeManager.textSecondary(d))
+        }
+        val tvVal = TextView(context).apply {
+            text = "${step}px"
+            textSize = 12f
+            includeFontPadding = false
+            setTextColor(accentBlue())
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(dp(2), 0, dp(4), 0)
+        }
+        labelRow.addView(tvLabel)
+        labelRow.addView(tvVal)
+        sliderBlock.addView(labelRow)
+
+        val sliderRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            isClickable = true
+            isSoundEffectsEnabled = false
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+
+        val seek = SeekBar(context).apply {
+            max = range
+            progress = step - minStep
+            minimumHeight = 0
+            ThemeManager.applySeekBarTheme(this, d)
+            layoutParams = LinearLayout.LayoutParams(0, dp(26), 1f).apply {
+                setMargins(dp(4), 0, dp(4), 0)
+            }
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
+                    if (programmaticSync) return
+                    val v = (minStep + progress).coerceIn(minStep, maxStep)
+                    step = v
+                    tvVal.text = "${v}px"
+                }
+                override fun onStartTrackingTouch(sb: SeekBar?) {
+                    sb?.parent?.requestDisallowInterceptTouchEvent(true)
+                }
+                override fun onStopTrackingTouch(sb: SeekBar?) {
+                    sb?.parent?.requestDisallowInterceptTouchEvent(false)
+                    tvVal.text = "${step}px"
+                }
+            })
+        }
+
+        fun applyStep(v: Int) {
+            val clamped = v.coerceIn(minStep, maxStep)
+            step = clamped
+            programmaticSync = true
+            seek.progress = clamped - minStep
+            programmaticSync = false
+            tvVal.text = "${clamped}px"
+        }
+
+        labelRow.setOnClickListener {
+            showManualSliderInputDialog(context, "move by", minStep, maxStep, step) { entered ->
+                applyStep(entered)
+            }
+        }
+        tvVal.setOnClickListener {
+            showManualSliderInputDialog(context, "move by", minStep, maxStep, step) { entered ->
+                applyStep(entered)
+            }
+        }
+
+        val btnMinus = ImageButton(context).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(30), dp(30))
+            background = ThemeManager.circleButtonDrawable(context, d)
+            ThemeManager.styleOutlineCircleView(this)
+            setImageResource(R.drawable.ic_minus)
+            imageTintList = android.content.res.ColorStateList.valueOf(ThemeManager.textPrimary(d))
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            setPadding(dp(7), dp(7), dp(7), dp(7))
+            setOnClickListener { applyStep(step - 1) }
+        }
+        val btnPlus = ImageButton(context).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(30), dp(30))
+            background = ThemeManager.circleButtonDrawable(context, d)
+            ThemeManager.styleOutlineCircleView(this)
+            setImageResource(R.drawable.ic_plus_simple)
+            imageTintList = android.content.res.ColorStateList.valueOf(ThemeManager.textPrimary(d))
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            setPadding(dp(7), dp(7), dp(7), dp(7))
+            setOnClickListener { applyStep(step + 1) }
+        }
+
+        sliderRow.addView(btnMinus)
+        sliderRow.addView(seek)
+        sliderRow.addView(btnPlus)
+        sliderBlock.addView(sliderRow)
+        left.addView(sliderBlock)
+
+        val btnRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            weightSum = 4f
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = dp(10)
+            }
+        }
+        fun addPosBox(index: Int, iconRes: Int, onClick: () -> Unit) {
             val card = createBoxyGridIconCard(
                 iconRes = iconRes,
                 active = false,
                 forceDarkCardWhiteIcon = true,
-                iconSizeDp = 26,
+                iconSizeDp = 22,
                 onClick = onClick
             ).apply {
-                layoutParams = LinearLayout.LayoutParams(0, dp(62), 1f).apply {
-                    setMargins(dp(4), dp(2), dp(4), dp(2))
+                setPadding(dp(6), dp(6), dp(6), dp(6))
+                layoutParams = LinearLayout.LayoutParams(0, dp(50), 1f).apply {
+                    leftMargin = if (index == 0) 0 else dp(4)
+                    rightMargin = if (index == 3) 0 else dp(4)
+                    topMargin = 0
+                    bottomMargin = 0
                 }
             }
             btnRow.addView(card)
         }
-        addPosBox(R.drawable.ic_chevron_left) {
+        addPosBox(0, R.drawable.ic_chevron_left) {
             updateTargetLayersLive { it.copyBase(x = it.x - step) }
         }
-        addPosBox(R.drawable.ic_chevron_right) {
+        addPosBox(1, R.drawable.ic_chevron_right) {
             updateTargetLayersLive { it.copyBase(x = it.x + step) }
         }
-        addPosBox(R.drawable.ic_chevron_up) {
+        addPosBox(2, R.drawable.ic_chevron_up) {
             updateTargetLayersLive { it.copyBase(y = it.y - step) }
         }
-        addPosBox(R.drawable.ic_chevron_down) {
+        addPosBox(3, R.drawable.ic_chevron_down) {
             updateTargetLayersLive { it.copyBase(y = it.y + step) }
         }
         left.addView(btnRow)

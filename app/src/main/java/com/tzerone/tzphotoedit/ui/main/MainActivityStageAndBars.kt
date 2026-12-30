@@ -416,12 +416,14 @@ internal fun MainActivity.setupTopBarImpl() {
                             )
                         }
                         binding.layersDrawer.visibility = View.GONE
+                        history.clear()
                         applyLoadedProject(
                             nextProject = defaultProj,
                             selectedId = defaultProj.layers.firstOrNull()?.id,
-                            pushHistory = true,
+                            pushHistory = false,
                             resetToTextTab = true
                         )
+                        syncHistoryButtons()
                         syncLayersButtonUi()
                         saveAutoSave(immediate = true)
                     }
@@ -454,7 +456,7 @@ internal fun MainActivity.setupTopBarImpl() {
             syncHistoryButtons()
             return@setOnClickListener
         }
-        if (optionExpandController.activeToolId == "shape_vector_paint" || optionExpandController.activeToolId == "shape_vector_eraser") {
+        if (optionExpandController.activeToolId == "shape_vector_paint" || optionExpandController.activeToolId == "shape_vector_eraser" || optionExpandController.activeToolId == "img_eraser") {
             val prevVec = binding.canvasStage.popVectorUndo(project)
             if (prevVec != null) {
                 project = prevVec
@@ -512,7 +514,7 @@ internal fun MainActivity.setupTopBarImpl() {
             syncHistoryButtons()
             return@setOnClickListener
         }
-        if (optionExpandController.activeToolId == "shape_vector_paint" || optionExpandController.activeToolId == "shape_vector_eraser") {
+        if (optionExpandController.activeToolId == "shape_vector_paint" || optionExpandController.activeToolId == "shape_vector_eraser" || optionExpandController.activeToolId == "img_eraser") {
             val nextVec = binding.canvasStage.popVectorRedo(project)
             if (nextVec != null) {
                 project = nextVec

@@ -55,20 +55,22 @@ internal fun ToolPanelHost.buildAutoBgRemoverToolUi(body: LinearLayout) {
         fun styleBoxBtn(btn: LinearLayout, active: Boolean, danger: Boolean = false) {
             val iv = btn.getChildAt(0) as? ImageView
             val tv = btn.getChildAt(1) as? TextView
-            val activeCol = if (danger) Color.parseColor("#EF4444") else accent
-            val fill = if (d) {
-                if (active) Color.parseColor("#24242B") else Color.parseColor("#1A1A20")
-            } else {
-                if (active) ThemeManager.accentSoftBg(false) else ThemeManager.cardElevatedBg(false)
+            val actFill = if (d) Color.parseColor("#3A3A40") else Color.parseColor("#DCECE9")
+            val actStroke = if (danger) Color.parseColor("#EF4444") else if (d) Color.parseColor("#8A8A94") else Color.parseColor("#5FA399")
+            val fill = when {
+                active && danger && d -> Color.parseColor("#24242B")
+                active -> actFill
+                d -> Color.parseColor("#262628")
+                else -> ThemeManager.cardElevatedBg(false)
             }
             val strokeCol = when {
-                active -> activeCol
-                d -> Color.parseColor("#2E2E36")
+                active -> actStroke
+                d -> Color.parseColor("#37363B")
                 else -> ThemeManager.borderColor(false)
             }
             val fg = when {
                 active && danger -> Color.parseColor("#F87171")
-                active -> if (d) Color.WHITE else activeCol
+                active -> if (d) Color.WHITE else ThemeManager.textPrimary(false)
                 d -> Color.parseColor("#E5E7EB")
                 else -> ThemeManager.textPrimary(false)
             }

@@ -182,7 +182,8 @@ internal fun ToolPanelHost.buildThreeDShadowToolUi(body: LinearLayout, sel: Canv
             floorSizeBox.visibility = if (activePreset == ThreeDShadowPreset.FLOOR_LINE) View.VISIBLE else View.GONE
             refreshPanelScroll(left)
             val darkMode = isDark()
-            for ((presetVal, label, _) in presets) {
+            for ((pIdx, presetItem) in presets.withIndex()) {
+                val (presetVal, label, _) = presetItem
                 val isAct = presetVal == activePreset
                 val pill = TextView(context).apply {
                     text = label
@@ -196,9 +197,9 @@ internal fun ToolPanelHost.buildThreeDShadowToolUi(body: LinearLayout, sel: Canv
                         setColor(if (isAct) ThemeManager.accentSoftBg(darkMode) else ThemeManager.panelSecondaryBg(darkMode))
                         cornerRadius = dp(11).toFloat()
                         setStroke(
-                            if (isAct) dp(2) else dp(1),
+                            dp(1),
                             if (isAct) {
-                                if (darkMode) android.graphics.Color.parseColor("#E5E7EB") else android.graphics.Color.parseColor("#0F766E")
+                                if (darkMode) android.graphics.Color.parseColor("#8A8A94") else android.graphics.Color.parseColor("#5FA399")
                             } else ThemeManager.borderColor(darkMode)
                         )
                     }
@@ -207,7 +208,10 @@ internal fun ToolPanelHost.buildThreeDShadowToolUi(body: LinearLayout, sel: Canv
                         dp(44),
                         1f
                     ).apply {
-                        setMargins(dp(3), dp(2), dp(3), dp(4))
+                        leftMargin = if (pIdx == 0) 0 else dp(3)
+                        rightMargin = if (pIdx == presets.lastIndex) 0 else dp(3)
+                        topMargin = dp(2)
+                        bottomMargin = dp(4)
                     }
                     setOnClickListener {
                         updateThreeDShadowLocal { cur ->

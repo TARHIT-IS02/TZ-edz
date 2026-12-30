@@ -337,7 +337,7 @@ internal fun MainActivity.syncHistoryButtonsImpl() {
         (optionExpandController.activeToolId == "img_cutout" || optionExpandController.activeToolId == "img_auto_bg")
     val inShapeBuilder = isOptionExpandInitialized && optionExpandController.activeToolId == "shape_builder"
     val inDraw = isOptionExpandInitialized && (optionExpandController.activeToolId == "draw" || optionExpandController.activeToolId == "draw_eraser")
-    val inVectorDraw = isOptionExpandInitialized && (optionExpandController.activeToolId == "shape_vector_paint" || optionExpandController.activeToolId == "shape_vector_eraser")
+    val inVectorDraw = isOptionExpandInitialized && (optionExpandController.activeToolId == "shape_vector_paint" || optionExpandController.activeToolId == "shape_vector_eraser" || optionExpandController.activeToolId == "img_eraser")
     val canUndo = when {
         inCutout -> binding.canvasStage.canUndoCutout() || history.canUndo()
         inShapeBuilder -> binding.canvasStage.canUndoShapeBuilder() || history.canUndo()

@@ -35,6 +35,7 @@ internal object DialogUiHelpers {
             decorView.setPadding(0, 0, 0, 0)
             setGravity(Gravity.CENTER)
             addFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED)
+            addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
             setDimAmount(if (dark) 0.62f else 0.45f)
             setBackgroundDrawable(ThemeManager.dialogCardDrawable(context, dark, 14))
         }
@@ -46,6 +47,7 @@ internal object DialogUiHelpers {
             decorView.setPadding(0, 0, 0, 0)
             setGravity(Gravity.CENTER)
             addFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED)
+            addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
             setDimAmount(if (dark) 0.62f else 0.45f)
             setBackgroundDrawable(ThemeManager.dialogCardDrawable(context, dark, 14))
             setLayout(ThemeManager.standardPopupWidth(context), ViewGroup.LayoutParams.WRAP_CONTENT)

@@ -384,8 +384,8 @@ internal fun SettingsDialogController.showNativeCreditDialogImpl(context: Contex
         decorView.minimumHeight = 0
         setWindowAnimations(R.style.TzDialogWindowAnim)
         addFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED)
-        clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-        setDimAmount(0f)
+        addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+        setDimAmount(if (dark) 0.62f else 0.45f)
         setGravity(Gravity.CENTER)
         setLayout(popupW, popupH)
     }

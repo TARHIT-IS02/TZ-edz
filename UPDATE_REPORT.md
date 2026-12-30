@@ -325,3 +325,89 @@
 ## v32
 - **Build Fix — `GPUImageMotionBlurFilter.java` String Literals**: Fixed all 78 `error: unclosed string literal` errors reported by `:app:compileDebugJavaWithJavac` in `job-logs.txt` by replacing literal newlines inside `MOTION_BLUR_FRAGMENT_SHADER` with properly escaped `\n` sequences matching `GPUImageZoomBlurFilter.java`.
 - **Verification**: Scanned all Java files across `app/src/main/java` for unclosed string literals (0 found), confirmed balanced braces, and note that `:app:compileDebugKotlin` already succeeded with zero errors in the uploaded CI build log.
+
+## v33
+- **Position Tool Symmetrical Zero-Scroll Redesign (`ui/tools/transform/PositionSizeOpacityTools.kt`)**:
+  - Updated `buildPositionToolUi(...)` (shared across Text, Image, and Shape Position tools) to eliminate vertical scrolling and align all 4 directional arrow cards symmetrically flush with the `-`/`+` slider buttons above.
+  - Compacted the `move by` slider block (`0dp` outer vertical padding, `includeFontPadding = false`, `30dp` `-`/`+` circular buttons, `26dp` SeekBar, clickable manual numeric input preserved via `showManualSliderInputDialog`).
+  - Set `btnRow` to `weightSum = 4f` with `10dp` top spacing, `50dp` card height (down from `62dp`), `22dp` icons, `0dp` outer left/right margins (flush with `-` and `+`), and uniform `8dp` inner gaps (`4dp` each side).
+  - Total content height (`~108–110dp`) fits comfortably inside the `124–130dp` panel body so `ConditionalScrollView` stays vertically centered with zero scroll overflow.
+  - Kept all other tools and `ToolPanelShell.kt` untouched.
+
+## v34
+- **Neutral Gray Button Highlights Matching Color | Gradient Tabs (`TextFormattingTools.kt`, `CropTool.kt`)**:
+  - Matched the exact active/inactive button highlight palette from `ColorGradientSectionBuilders.kt` (`#3A3A40` fill / `#8A8A94` stroke / white fg in dark mode; `#DCECE9` fill / `#5FA399` stroke / primary text in light mode; `#262628` fill / `#37363B` stroke when inactive in dark mode).
+  - **`ui/tools/text/TextFormattingTools.kt`** (`buildPaddingToolUi` — shared across Text, Image & Shape Padding): Replaced bright blue active highlight on `All Sides` / `Directional` mode buttons (`styleModeBtn`) and preset chips (`refreshPresetChips`) with the natural neutral gray highlight.
+  - **`ui/tools/image/CropTool.kt`** (`buildCropToolUi` — shared across `img_crop` & `bg_crop`): Replaced bright blue active highlight on all Crop option tiles (`styleOptTile`) with the exact same natural neutral gray highlight.
+  - Retains all v33 Position tool symmetrical zero-scroll redesign changes; no unrelated tools modified.
+
+## v35
+- **App-Wide Neutral Gray Button Highlights (Matching Color | Gradient Tabs)**:
+  - Unified every remaining active tool button/card/pill highlight across `ui/tools/` to the exact `Color | Gradient` tab palette (`#3A3A40` fill / `#8A8A94` stroke / `#FFFFFF` fg in dark mode; `#DCECE9` fill / `#5FA399` stroke / primary text in light mode; `#262628` fill / `#37363B` stroke when inactive in dark mode):
+    - `ui/tools/shell/CompactStripBuilders.kt` (`styleStripTile` — Retouch, Warp, Cutout & all shared strip tiles)
+    - `ui/tools/cutout/CutoutTool.kt` (`syncOpTiles`)
+    - `ui/tools/cutout/AutoBgRemoverTool.kt` (`styleBoxBtn`, keeping danger red state)
+    - `ui/tools/VectorBooleanTools.kt` (Blend `alignBtn` & `revBtn`)
+    - `ui/tools/relight/RelightTool.kt` (light selector pill active stroke)
+    - `ui/tools/shadow3d/ThreeDShadowTool.kt` (preset pill active stroke)
+  - Left sliders, switches, canvas guides, and color-swatch selection rings unchanged.
+  - Retains all v33 Position tool symmetrical zero-scroll redesign and v34 Padding & Crop updates.
+
+## v36
+- **Color Grading Boxy Card Layout (`ui/tools/blur/BlurBlendAndGradingTools.kt`)**:
+  - Removed the flat horizontal divider line separating the wheel and tone sliders.
+  - Added `makeSectionCard(title)` matching `ThreeDShadowTool.kt` (`panelSecondaryBg`, `14dp` corners, `1dp` border, `12dp/10dp` padding).
+  - Grouped `wheelRow`, hue spectrum bar, and `wheel hue` / `wheel saturation` / `wheel luminance` inside **`Color Wheels`** card, and `balance` / `blending` / `temperature` / `tint` / `vibrance` / `fade` inside **`Tone & Balance`** card, with flush edge-to-edge wheel pills (`0dp` outer margins, `36dp` height).
+- **3D Shadow Edge-to-Edge Alignment (`ui/tools/shadow3d/ThreeDShadowTool.kt`)**:
+  - Aligned `presetRow` pills (`Auto`/`Attach`, `Shape`, `Floor Line`) flush (`0dp` outer left/right margins) with the exact left and right edges of `Shape & Depth` and `Angle & Offset` section cards below.
+  - Confirmed all preset pills (including `Floor Line`) use the natural neutral gray `dp(1)` active highlight (`#8A8A94` dark / `#5FA399` light, `#3A3A40` / `#DCECE9` fill) with no overly bright thick white border.
+- **3D Transform Mode Button Height (`ui/tools/threed/ThreeDTransformTool.kt`)**:
+  - Increased `Perspective` and `Oblique` button heights to `44dp` (matching 3D Shadow's `Auto`/`Attach` button height) with flush `0dp` outer left/right margins.
+- Retains all v33 Position tool zero-scroll symmetrical redesign, v34 Padding & Crop updates, and v35 app-wide neutral gray button highlights.
+
+## v37
+- **Adobe Illustrator-Grade Blend Tool Refactor — True Gradient & Color Interpolation (`engine/vector/BlendToolEngine.kt`, `ui/tools/VectorBooleanTools.kt`)**:
+  - **Root cause fixed**: Previously `interpolateLayer` hardcoded `fillType = FillType.COLOR` and `gradient = a.gradient`, discarding gradient fills when blending two shapes/texts with different gradients (or gradient ↔ solid color).
+  - Added full **`lerpGradient(...)`**, **`sampleGradientColor(...)`**, **`mergedStopOffsets(...)`**, **`solidToGradient(...)`**, and **`interpolateFill(...)`** supporting:
+    - **Gradient ↔ Gradient**: Resamples across the deduplicated sorted union of stop offsets, interpolates every stop ARGB color, shortest-arc `angle`, and `startX`/`startY`/`endX`/`endY` endpoints.
+    - **Gradient ↔ Solid Color**: Converts the solid color into a matching uniform gradient so the gradient transitions smoothly into/from the solid color with zero snapping.
+    - **Color ↔ Color**: Accurate smooth ARGB interpolation.
+    - Applied consistently to both **`ShapeLayer`** and **`TextLayer`**.
+  - Updated **`computeSmoothColorSteps(...)`** to evaluate color distance across all merged gradient stops.
+  - Added per-corner **`interpolateCornerRadii(...)`** preserving independent `[TL, TR, BR, BL]` corner rounding while preserving `cornerEnabled: List<Boolean>`.
+  - Improved stroke color/width interpolation so blending a stroked shape with an unstroked shape fades cleanly without blending against an invisible transparent color.
+  - Preserved automatic **`"Blend Group"`** (`LayerContainerKind.GROUP`, collapsed) grouping 100% intact.
+  - Upgraded `"shape_blend"` inline bottom panel in `VectorBooleanTools.kt`: flush edge-to-edge `Smooth Color` | `Steps` | `Distance` cards and `8 | 12 | 16 | 20 | 32` preset chips with live natural gray active highlight (`#3A3A40` / `#8A8A94` dark, `#DCECE9` / `#5FA399` light).
+- Retains all v33–v36 updates (Position zero-scroll symmetrical redesign, Padding/Crop & app-wide neutral gray button highlights, Color Grading boxy cards, 3D Shadow flush alignment, 3D Transform 44dp Perspective/Oblique buttons).
+
+## v38
+- **Reset Canvas Clears Undo & Redo History (`ui/main/MainActivityStageAndBars.kt`)**:
+  - **Root cause fixed**: The `"Reset Canvas"` action (menu item `"8"`) called `applyLoadedProject(..., pushHistory = true, ...)`, which pushed the old pre-reset canvas onto `history.undoStack`, allowing Undo/Redo to bring back the previous canvas after a reset.
+  - Added `history.clear()` immediately before `applyLoadedProject(...)` to completely wipe both `undoStack` and `redoStack`.
+  - Changed `pushHistory = true` to `pushHistory = false` so the pre-reset canvas is never recorded on the undo stack.
+  - Added explicit `syncHistoryButtons()` immediately after `applyLoadedProject(...)` so both Undo and Redo buttons disable cleanly right after resetting the canvas.
+- Retains all v33–v37 updates (Position zero-scroll symmetrical redesign, Padding/Crop & app-wide neutral gray button highlights, Color Grading boxy cards, 3D Shadow flush alignment, 3D Transform 44dp Perspective/Oblique buttons, and Adobe Illustrator-grade Blend Tool gradient/color interpolation).
+
+## v39
+- **Preset BG Horizontal Scroll Flicker / Glitch Fix (`ui/tools/image/BgPresetsTool.kt`)**:
+  - **Root cause fixed**: Tapping any preset color/gradient/image/legacy swatch called `refreshActiveTool()`, destroying and rebuilding the entire `HorizontalScrollView` and re-firing async legacy thumbnail loading on every tap, causing visible flicker/glitch and scroll jumps.
+  - Replaced `refreshActiveTool()` on swatch clicks with lightweight in-place border state updates (`borderUpdaters` + `updateSelectionBorders()`), keeping the scroll view and already-loaded thumbnails completely untouched for instant, flicker-free selection.
+  - Kept `refreshActiveTool()` strictly for actions that add or delete presets (`+ Color`, `+ Gradient`, `Save`, `× delete`).
+- **Stacked / Nested Popup Dimming (`ThemeManager.kt`, `ColorAndGradientDialogs.kt`, `DialogUiHelpers.kt`, `SettingsCreditsDialog.kt`)**:
+  - **Root cause fixed**: `ThemeManager.createUnifiedPopupDialog` and `ColorAndGradientDialogs.configureUnifiedDialogWindow` explicitly called `clearFlags(FLAG_DIM_BEHIND)` and `setDimAmount(0f)` when `isNested == true`, leaving parent popups bright behind nested confirmation/sub-popups (and `SettingsCreditsDialog` did the same).
+  - Always enabled `FLAG_DIM_BEHIND` with `setDimAmount(if (dark) 0.62f else 0.45f)` across `ThemeManager`, `ColorAndGradientDialogs`, `DialogUiHelpers`, and `SettingsCreditsDialog`, so every stacked popup consistently darkens the popup behind it.
+- **Close Tab Popup Right-Aligned Close Button (`ui/ThemeManager.kt`)**:
+  - **Root cause fixed**: `isLeftAction` in `buildUnifiedPopupScaffold` forced any `"close"` footer button to the left alongside `"cancel"`.
+  - Updated `isLeftAction` so when a popup has a `"cancel"` action (such as **Close Tab**), `"Cancel"` stays on the left and `"Close"` aligns cleanly to the right side (`!hasCancelAction && lbl.equals("close", ignoreCase = true)`).
+- Retains all v33–v38 updates (Position zero-scroll symmetrical redesign, Padding/Crop & app-wide neutral gray button highlights, Color Grading boxy cards, 3D Shadow flush alignment, 3D Transform 44dp Perspective/Oblique buttons, Adobe Illustrator-grade Blend Tool gradient/color interpolation, and Reset Canvas Undo/Redo history clear).
+
+## v40
+- **Image Eraser Layout Matched to Shape Eraser (`ui/tools/eraser/ImageEraserTool.kt`)**:
+  - Removed the redundant red `"Eraser Brush"` header bar, extra top `"Undo"` and `"Reset"` chips, and the brush selector dropdown chevron arrow (`▾`).
+  - Kept the compact stroke preview (`44x22dp`, matching Shape Eraser) and increased the brush selector button height from `36dp` to `44dp` for a clean, comfortable touch target.
+  - Preserved all Image Eraser features (`size`, `hardness`, `opacity`, `flow` sliders, brush picker dialog, live center preview, and shell `onReset`).
+- **Main Toolbar Undo / Redo Integration for Image Eraser (`StageOverlayToolTouch.kt`, `MainActivityStageAndBars.kt`, `MainActivityProjectAndShare.kt`)**:
+  - Pushed a pre-stroke `ProjectState` snapshot onto `vectorUndoStack` on `MotionEvent.ACTION_DOWN` in `handleBitmapEraserTouchImpl`.
+  - Wired `"img_eraser"` into the main top toolbar `btnUndo` / `btnRedo` handlers and `syncHistoryButtonsImpl()` identically to Shape Paint / Shape Eraser, so every image erase stroke supports instant Undo/Redo via the main toolbar buttons.
+  - Cleared `vectorUndoStack` / `vectorRedoStack` in `ImageEraserTool`'s `onReset` handler.
+- Retains all v33–v39 updates (Position zero-scroll symmetrical redesign, Padding/Crop & app-wide neutral gray button highlights, Color Grading boxy cards, 3D Shadow flush alignment, 3D Transform 44dp Perspective/Oblique buttons, Adobe Illustrator-grade Blend Tool gradient/color interpolation, Reset Canvas Undo/Redo history clear, Preset BG flicker fix, stacked popup dimming, and Close Tab right-aligned Close button).

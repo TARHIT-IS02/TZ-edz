@@ -214,17 +214,19 @@ internal fun ToolPanelHost.buildCompactSliderBar(
 
 internal fun ToolPanelHost.styleStripTile(tile: LinearLayout, active: Boolean, enabled: Boolean = true) {
     val d = isDark()
-    val accent = ThemeManager.accentPrimary(d)
+    val actFill = if (d) Color.parseColor("#3A3A40") else Color.parseColor("#DCECE9")
+    val actStroke = if (d) Color.parseColor("#8A8A94") else Color.parseColor("#5FA399")
+    val offFill = if (d) Color.parseColor("#262628") else ThemeManager.cardBg(false)
+    val offStroke = if (d) Color.parseColor("#37363B") else ThemeManager.borderColor(false)
     val inactiveTint = ThemeManager.iconInactive(d)
-    val activeTint = ThemeManager.iconActive(d)
-    val strokeW = if (active) (dp(1) * 3 / 2).coerceAtLeast(2) else dp(1).coerceAtLeast(1)
+    val activeTint = if (d) Color.WHITE else ThemeManager.textPrimary(false)
     tile.alpha = if (enabled) 1f else 0.4f
     tile.isEnabled = enabled
     tile.isClickable = enabled
     tile.background = GradientDrawable().apply {
-        setColor(if (active) ThemeManager.selectedStripBubble(d) else ThemeManager.cardBg(d))
+        setColor(if (active) actFill else offFill)
         cornerRadius = dp(10).toFloat()
-        setStroke(strokeW, if (active) accent else ThemeManager.borderColor(d))
+        setStroke(dp(1), if (active) actStroke else offStroke)
     }
     (tile.getChildAt(0) as? ImageView)?.setColorFilter(if (active) activeTint else inactiveTint)
     (tile.getChildAt(1) as? TextView)?.apply {

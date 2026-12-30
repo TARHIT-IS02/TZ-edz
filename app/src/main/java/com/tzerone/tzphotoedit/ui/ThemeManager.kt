@@ -466,13 +466,9 @@ object ThemeManager {
             decorView.minimumHeight = 0
             setWindowAnimations(R.style.TzDialogWindowAnim)
             addFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED)
-            if (isNested) {
-                clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-                setDimAmount(0f)
-            } else {
-                addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-                setDimAmount(if (dark) 0.62f else 0.45f)
-            }
+            // Always dim behind every popup (including nested/stacked popups) so the underlying dialog darkens cleanly.
+            addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            setDimAmount(if (dark) 0.62f else 0.45f)
             setGravity(Gravity.CENTER)
             @Suppress("DEPRECATION")
             setSoftInputMode(softInputMode)
@@ -707,9 +703,10 @@ object ThemeManager {
         val selectableBgAttr = TypedValue().also { tv ->
             context.theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, tv, true)
         }.resourceId
+        val hasCancelAction = footerActions.any { it.label.trim().equals("cancel", ignoreCase = true) }
         val isLeftAction: (PopupFooterAction) -> Boolean = { act ->
             val lbl = act.label.trim()
-            act.alignLeft || lbl.equals("cancel", ignoreCase = true) || lbl.equals("close", ignoreCase = true)
+            act.alignLeft || lbl.equals("cancel", ignoreCase = true) || (!hasCancelAction && lbl.equals("close", ignoreCase = true))
         }
         val leftActions = footerActions.filter(isLeftAction)
         val rightActions = footerActions.filterNot(isLeftAction)

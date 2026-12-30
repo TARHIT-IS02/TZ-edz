@@ -211,15 +211,28 @@ internal fun ToolPanelHost.buildBgPresetsToolUi(body: LinearLayout): Boolean {
         val builtInPresets = AppDefaults.defaultBgPresets
         val allPresets = customPresets + builtInPresets
         val curBg = getProject().activeArtboard().background
+        val borderUpdaters = mutableListOf<() -> Unit>()
+        fun updateSelectionBorders() {
+            for (fn in borderUpdaters) fn()
+        }
+        val activeStrokeCol = accentBlue()
+        val inactiveStrokeCol = Color.parseColor("#CBD5E1")
+        val activeStrokeW = dp(2)
+        val inactiveStrokeW = dp(1)
 
-        for (item in allPresets) {
-            val isActive = when (item.type) {
-                BackgroundType.COLOR -> curBg.type == BackgroundType.COLOR && curBg.color == item.color
-                BackgroundType.GRADIENT -> curBg.type == BackgroundType.GRADIENT &&
-                    JsonPresetCodec.gradToWebJson(curBg.gradient).toString() == JsonPresetCodec.gradToWebJson(item.gradient).toString()
-                BackgroundType.IMAGE -> curBg.type == BackgroundType.IMAGE && curBg.imageUri == item.imageUri
+        fun isPresetActive(item: SavedBackgroundPreset): Boolean {
+            val bg = getProject().activeArtboard().background
+            return when (item.type) {
+                BackgroundType.COLOR -> bg.type == BackgroundType.COLOR && bg.color == item.color
+                BackgroundType.GRADIENT -> bg.type == BackgroundType.GRADIENT &&
+                    JsonPresetCodec.gradToWebJson(bg.gradient).toString() == JsonPresetCodec.gradToWebJson(item.gradient).toString()
+                BackgroundType.IMAGE -> bg.type == BackgroundType.IMAGE && bg.imageUri == item.imageUri
                 else -> false
             }
+        }
+
+        for (item in allPresets) {
+            val isActive = isPresetActive(item)
 
             val cardWrap = FrameLayout(context).apply {
                 layoutParams = LinearLayout.LayoutParams(dp(60), dp(60)).apply {
@@ -227,21 +240,24 @@ internal fun ToolPanelHost.buildBgPresetsToolUi(body: LinearLayout): Boolean {
                 }
             }
 
+            var itemDrawable: GradientDrawable? = null
             val previewView = ImageView(context).apply {
                 layoutParams = FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT,
                     FrameLayout.LayoutParams.MATCH_PARENT
                 )
                 scaleType = ImageView.ScaleType.CENTER_CROP
-                val strokeCol = if (isActive) accentBlue() else Color.parseColor("#CBD5E1")
-                val strokeW = dp(if (isActive) 2 else 1)
+                val strokeCol = if (isActive) activeStrokeCol else inactiveStrokeCol
+                val strokeW = if (isActive) activeStrokeW else inactiveStrokeW
                 when (item.type) {
                     BackgroundType.COLOR -> {
-                        background = GradientDrawable().apply {
+                        val gd = GradientDrawable().apply {
                             setColor(item.color)
                             cornerRadius = dp(6).toFloat()
                             setStroke(strokeW, strokeCol)
                         }
+                        itemDrawable = gd
+                        background = gd
                     }
                     BackgroundType.GRADIENT -> {
                         val cols = if (item.gradient.stops.size >= 2) {
@@ -252,17 +268,21 @@ internal fun ToolPanelHost.buildBgPresetsToolUi(body: LinearLayout): Boolean {
                             GradientDirection.LINEAR_DIAG -> GradientDrawable.Orientation.TL_BR
                             else -> GradientDrawable.Orientation.TOP_BOTTOM
                         }
-                        background = GradientDrawable(orient, cols).apply {
+                        val gd = GradientDrawable(orient, cols).apply {
                             cornerRadius = dp(6).toFloat()
                             setStroke(strokeW, strokeCol)
                         }
+                        itemDrawable = gd
+                        background = gd
                     }
                     BackgroundType.IMAGE -> {
-                        background = GradientDrawable().apply {
+                        val gd = GradientDrawable().apply {
                             setColor(Color.parseColor("#E2E8F0"))
                             cornerRadius = dp(6).toFloat()
                             setStroke(strokeW, strokeCol)
                         }
+                        itemDrawable = gd
+                        background = gd
                         clipToOutline = true
                         item.imageUri?.let { uri ->
                             val iv = this
@@ -280,6 +300,15 @@ internal fun ToolPanelHost.buildBgPresetsToolUi(body: LinearLayout): Boolean {
                         }
                     }
                     else -> Unit
+                }
+                itemDrawable?.let { gd ->
+                    borderUpdaters += {
+                        val activeNow = isPresetActive(item)
+                        gd.setStroke(
+                            if (activeNow) activeStrokeW else inactiveStrokeW,
+                            if (activeNow) activeStrokeCol else inactiveStrokeCol
+                        )
+                    }
                 }
                 setOnClickListener {
                     val p = getProject()
@@ -304,7 +333,7 @@ internal fun ToolPanelHost.buildBgPresetsToolUi(body: LinearLayout): Boolean {
                             )
                         }
                     )
-                    refreshActiveTool()
+                    updateSelectionBorders()
                 }
             }
             cardWrap.addView(previewView)
@@ -342,13 +371,30 @@ internal fun ToolPanelHost.buildBgPresetsToolUi(body: LinearLayout): Boolean {
                 row.post {
                     if (!row.isAttachedToWindow) return@post
                     for (item in legacyBgs) {
+                        val isLegacyActive = {
+                            val bg = getProject().activeArtboard().background
+                            bg.type == BackgroundType.IMAGE && bg.imageUri == item.fullUri
+                        }
+                        val gd = GradientDrawable().apply {
+                            setColor(Color.parseColor("#E2E8F0"))
+                            cornerRadius = dp(6).toFloat()
+                            val activeNow = isLegacyActive()
+                            setStroke(
+                                if (activeNow) activeStrokeW else inactiveStrokeW,
+                                if (activeNow) activeStrokeCol else inactiveStrokeCol
+                            )
+                        }
+                        borderUpdaters += {
+                            val activeNow = isLegacyActive()
+                            gd.setStroke(
+                                if (activeNow) activeStrokeW else inactiveStrokeW,
+                                if (activeNow) activeStrokeCol else inactiveStrokeCol
+                            )
+                        }
                         val iv = ImageView(context).apply {
                             layoutParams = LinearLayout.LayoutParams(dp(60), dp(60)).apply { setMargins(dp(4), dp(2), dp(4), dp(2)) }
                             scaleType = ImageView.ScaleType.CENTER_CROP
-                            background = GradientDrawable().apply {
-                                setColor(Color.parseColor("#E2E8F0"))
-                                cornerRadius = dp(6).toFloat()
-                            }
+                            background = gd
                             clipToOutline = true
                             setOnClickListener {
                                 val p = getProject()
@@ -371,7 +417,7 @@ internal fun ToolPanelHost.buildBgPresetsToolUi(body: LinearLayout): Boolean {
                                         )
                                     }
                                 )
-                                refreshActiveTool()
+                                updateSelectionBorders()
                             }
                         }
                         row.addView(iv)

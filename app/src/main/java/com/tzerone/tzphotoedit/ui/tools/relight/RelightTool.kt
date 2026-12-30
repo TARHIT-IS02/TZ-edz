@@ -682,9 +682,9 @@ internal fun ToolPanelHost.buildRelightToolUi(body: LinearLayout, sel: CanvasLay
                         setColor(if (isSelected) ThemeManager.accentSoftBg(d) else ThemeManager.panelBg(d))
                         cornerRadius = dp(12).toFloat()
                         setStroke(
-                            if (isSelected) dp(2) else dp(1),
+                            dp(1),
                             if (isSelected) {
-                                if (d) Color.parseColor("#E5E7EB") else Color.parseColor("#0F766E")
+                                if (d) Color.parseColor("#8A8A94") else Color.parseColor("#5FA399")
                             } else ThemeManager.borderColor(d)
                         )
                     }

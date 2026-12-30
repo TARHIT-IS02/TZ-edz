@@ -57,21 +57,27 @@ internal fun ToolPanelHost.buildThreeDTransformToolUi(body: LinearLayout, sel: C
         fun rebuildViewModePills() {
             viewModeRow.removeAllViews()
             val activeView = currentViewMode()
-            for ((modeVal, label) in viewModes) {
+            for ((mIdx, modeItem) in viewModes.withIndex()) {
+                val (modeVal, label) = modeItem
                 val isAct = modeVal == activeView
                 viewModeRow.addView(TextView(context).apply {
                     text = label
-                    textSize = 11.5f
+                    textSize = 12f
                     typeface = Typeface.DEFAULT_BOLD
                     setTextColor(ThemeManager.pillTextColor(isDark(), isAct))
                     gravity = Gravity.CENTER
                     background = cardPillDrawable(isAct)
-                    setPadding(dp(12), dp(7), dp(12), dp(7))
+                    setPadding(dp(12), dp(8), dp(12), dp(8))
                     layoutParams = LinearLayout.LayoutParams(
                         0,
-                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        dp(44),
                         1f
-                    ).apply { setMargins(dp(3), dp(2), dp(3), dp(2)) }
+                    ).apply {
+                        leftMargin = if (mIdx == 0) 0 else dp(3)
+                        rightMargin = if (mIdx == viewModes.lastIndex) 0 else dp(3)
+                        topMargin = dp(2)
+                        bottomMargin = dp(2)
+                    }
                     setOnClickListener {
                         updateThreeD { it.copy(enabled = true, viewMode = modeVal) }
                         rebuildViewModePills()
