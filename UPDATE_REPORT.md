@@ -439,3 +439,9 @@
   - Grouped **Source** (`Element | Canvas | Pick Image | Save All`) and **Target** (`Fill | Stroke | Shadow | Canvas BG`) cleanly inside a dedicated **`Source & Target`** boxy card inside the scrollable area—easy to reach, never crowding the opening view.
   - Matched flush `0dp` outer margins on the top mode tabs with the neutral gray `1dp` active highlight palette from v42.
 - Retains all v33–v42 updates intact (including `SettingsCreditsDialog.kt` build fix, Crop Tool Reset flicker fix, Padding helper text removal, 3D Shadow flush `Auto | Color | Gradient` alignment, and Shaper Tool visibility + default `1px` black stroke).
+
+## v44
+- **Build Fix Pass (from `TZ-edz-raw-log-#13.txt`)**:
+  - `:app:compileDebugKotlin`, `:app:compileDebugJavaWithJavac`, and `:app:compileDebugUnitTestKotlin` all succeeded with 0 errors.
+  - Fixed the single failing unit test assertion (`ToolsModifierStoreTest > partA_exactCanonicalToolOrders_matchSpecification` at line 57/63): removed `"shaper"` from the expected `ToolArea.SHAPES_SELECTED` label list to match the v42 removal of `"shape_shaper"` from `SHAPES_SELECTED` (it remains in `ToolArea.SHAPES_EMPTY`, verified on line 53 and line 252).
+- Retains all v33–v43 updates intact.
