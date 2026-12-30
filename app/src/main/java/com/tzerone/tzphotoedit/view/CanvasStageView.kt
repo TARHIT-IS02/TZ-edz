@@ -383,9 +383,9 @@ class CanvasStageView @JvmOverloads constructor(
     internal val shaperStrokePoints: MutableList<PointF> = ArrayList()
     var shaperActiveFillColor: Int = Color.WHITE
     var shaperActiveFillEnabled: Boolean = true
-    var shaperActiveStrokeEnabled: Boolean = false
+    var shaperActiveStrokeEnabled: Boolean = true
     var shaperActiveStrokeColor: Int = Color.BLACK
-    var shaperActiveStrokeWidth: Float = 4f
+    var shaperActiveStrokeWidth: Float = 1f
     var onShaperStrokeFinished: ((List<PointF>) -> Unit)? = null
     internal val vectorLivePoints: MutableList<PointF> = ArrayList()
     internal var mirrorEnabled: Boolean = false

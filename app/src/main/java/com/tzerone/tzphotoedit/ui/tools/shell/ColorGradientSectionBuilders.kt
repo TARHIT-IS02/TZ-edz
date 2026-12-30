@@ -735,18 +735,19 @@ internal fun ToolPanelHost.addAutoColorGradientSection(
         )
         setPadding(0, dp(1), 0, dp(10))
     }
-    fun makeSegBtn(label: String): TextView = TextView(context).apply {
+    fun makeSegBtn(label: String, startMarginDp: Int, endMarginDp: Int): TextView = TextView(context).apply {
         text = label
         textSize = 12f
         typeface = Typeface.DEFAULT_BOLD
         gravity = Gravity.CENTER
         layoutParams = LinearLayout.LayoutParams(0, dp(36), 1f).apply {
-            setMargins(dp(2), 0, dp(2), 0)
+            marginStart = dp(startMarginDp)
+            marginEnd = dp(endMarginDp)
         }
     }
-    val btnAuto = makeSegBtn("Auto")
-    val btnColor = makeSegBtn("Color")
-    val btnGrad = makeSegBtn("Gradient")
+    val btnAuto = makeSegBtn("Auto", 0, 3)
+    val btnColor = makeSegBtn("Color", 3, 3)
+    val btnGrad = makeSegBtn("Gradient", 3, 0)
     segWrap.addView(btnAuto)
     segWrap.addView(btnColor)
     segWrap.addView(btnGrad)

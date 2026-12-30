@@ -216,7 +216,6 @@ object ToolsModifierStore {
             ToolEntry("shape_blend", "blend tool"),
             ToolEntry("vector_path", "path"),
             ToolEntry("rotate_copy", "rotate copy"),
-            ToolEntry("shape_shaper", "shaper"),
             ToolEntry("shape_split_grid", "split grid"),
                 // Effects, lighting, mask, 3D & convert
             ToolEntry("img_blur", "blur"),

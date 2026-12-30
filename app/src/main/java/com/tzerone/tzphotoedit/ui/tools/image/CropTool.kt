@@ -111,6 +111,8 @@ internal fun ToolPanelHost.buildCropToolUi(body: LinearLayout, isImageLayer: Boo
         return holder
     }
 
+    var resetUiInPlace: (() -> Unit)? = null
+
     buildPopupShell(
         body = body,
         centerVertically = false,
@@ -145,7 +147,7 @@ internal fun ToolPanelHost.buildCropToolUi(body: LinearLayout, isImageLayer: Boo
                     }
                 )
             }
-            refreshActiveTool()
+            resetUiInPlace?.invoke()
         }
     ) { leftCol ->
         leftCol.setPadding(dp(8), dp(4), dp(4), dp(4))
@@ -431,6 +433,7 @@ internal fun ToolPanelHost.buildCropToolUi(body: LinearLayout, isImageLayer: Boo
             setBackgroundColor(dividerColor)
         })
 
+        val actionTileRefreshers = mutableListOf<() -> Unit>()
         fun addActionTile(
             iconRes: Int,
             label: String,
@@ -443,6 +446,7 @@ internal fun ToolPanelHost.buildCropToolUi(body: LinearLayout, isImageLayer: Boo
                 styleOptTile(tile, activeProvider())
             }
             styleOptTile(tile, activeProvider())
+            actionTileRefreshers.add { styleOptTile(tile, activeProvider()) }
             optionsRow.addView(tile.root)
         }
 
@@ -517,6 +521,25 @@ internal fun ToolPanelHost.buildCropToolUi(body: LinearLayout, isImageLayer: Boo
                     val rot = (ab.background.imageRotation + 90) % 360
                     ab.copy(background = ab.background.copy(imageRotation = rot))
                 })
+            }
+        }
+
+        resetUiInPlace = {
+            if (!enabledSwitch.isChecked) {
+                enabledSwitch.isChecked = true
+            }
+            enabledLabel.text = "Enabled : "
+            enabledLabel.typeface = Typeface.DEFAULT_BOLD
+            enabledLabel.setTextColor(ThemeManager.textPrimary(d))
+            cropContentBox.visibility = View.VISIBLE
+            cropContentBox.alpha = 1f
+            suppressSlider = true
+            seekStraighten.progress = 90
+            suppressSlider = false
+            syncTopAndStraightenUi(0f)
+            syncRatioHighlights()
+            for (refresh in actionTileRefreshers) {
+                refresh()
             }
         }
     }

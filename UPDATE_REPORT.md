@@ -416,3 +416,26 @@
 - **`ui/settings/SettingsCreditsDialog.kt:388`**: Fixed `Unresolved reference 'dark'` by changing `setDimAmount(if (dark) 0.62f else 0.45f)` to `setDimAmount(if (d) 0.62f else 0.45f)` matching the local variable `val d = ThemeManager.isDark(context)` declared on line 49.
 - Audited every other `setDimAmount` and `pushVectorHistorySnapshot` usage across the entire codebase.
 - Retains all v33–v40 updates intact.
+
+## v42
+- **Crop Tool Reset Flicker Fix (`ui/tools/image/CropTool.kt`)**:
+  - Replaced `refreshActiveTool()` inside `onReset` with an in-place `resetUiInPlace` callback that resets the switch state, straighten bar & slider (`progress = 90`), ratio highlights, and action tile states without destroying/rebuilding the `HorizontalScrollView`. Zero flicker or scroll jump on repeated resets.
+- **Padding Tool Helper Text Removed (`ui/tools/text/TextFormattingTools.kt`)**:
+  - Removed the redundant description line `"Expands bounding-box margin without resizing subject so blur and effects never clip."`.
+- **Color Palette Neutral Gray Highlights & Symmetrical Boxy Polish (`ColorPaletteCardFactory.kt`, `ColorPaletteTools.kt`)**:
+  - Unified all active tab/action/chip highlights in Color Palette to the exact `Color | Gradient` natural neutral gray palette (`#3A3A40` fill / `#8A8A94` `1dp` stroke / `#FFFFFF` fg in dark mode; `#DCECE9` fill / `#5FA399` `1dp` stroke / primary text in light mode; `#262628` fill / `#37363B` stroke when inactive in dark mode) with clean `10dp` corners and `1dp` borders.
+- **3D Shadow Top Row Flush Edge Alignment (`ui/tools/shell/ColorGradientSectionBuilders.kt`)**:
+  - Changed `Auto | Color | Gradient` segmented buttons from uniform `dp(2)` outer margins to `0dp` outer margins (`Auto`: 0/3, `Color`: 3/3, `Gradient`: 3/0) so Row 1 aligns laser-flush with Row 2 (`Attached | 3D Shape | Floor Line`) and the section cards below.
+- **Shaper Tool Visibility & Default 1px Black Stroke (`ToolsModifierStore.kt`, `ToolsModifierStoreTest.kt`, `CanvasStageView.kt`, `VectorBooleanTools.kt`)**:
+  - Removed `"shape_shaper"` from `ToolArea.SHAPES_SELECTED` while keeping it available in `ToolArea.SHAPES_EMPTY`, and updated `ToolsModifierStoreTest.kt` to match.
+  - Changed default Shaper stroke to **enabled** with **`1f` (`1px`) width** and **`Color.BLACK`** in both `CanvasStageView.kt` and `VectorBooleanTools.kt` reset defaults.
+- Retains all v33–v41 updates intact.
+
+## v43
+- **Color Palette Full Section-Based Symmetrical Layout Refactor (`ui/tools/ColorPaletteTools.kt`)**:
+  - **Uncluttered single-row pinned header**: Removed the extra stacked Source & Target rows from the pinned top area so ONLY the clean, flush edge-to-edge **`Colors | Gradients | Harmony`** tabs sit pinned on open.
+  - **Symmetrical boxy section cards**: Added `makeSectionCard(title, badge)` matching the 3D Shadow & Color Grading card design (`panelSecondaryBg`, `14dp` corners, `1dp` border).
+  - Wrapped every palette group (**Primary Colors**, **Highlights**, **Shadows / Shaders**, **Secondary Tones**, **Primary Gradients**, **Secondary Gradients**, and Harmony groups) inside its own clean boxy card with title + count badge header.
+  - Grouped **Source** (`Element | Canvas | Pick Image | Save All`) and **Target** (`Fill | Stroke | Shadow | Canvas BG`) cleanly inside a dedicated **`Source & Target`** boxy card inside the scrollable area—easy to reach, never crowding the opening view.
+  - Matched flush `0dp` outer margins on the top mode tabs with the neutral gray `1dp` active highlight palette from v42.
+- Retains all v33–v42 updates intact (including `SettingsCreditsDialog.kt` build fix, Crop Tool Reset flicker fix, Padding helper text removal, 3D Shadow flush `Auto | Color | Gradient` alignment, and Shaper Tool visibility + default `1px` black stroke).

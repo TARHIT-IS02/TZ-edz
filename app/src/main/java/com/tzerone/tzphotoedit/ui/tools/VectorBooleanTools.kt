@@ -206,9 +206,9 @@ internal fun ToolPanelHost.populateVectorBooleanAndArtboardTool(
                 onReset = {
                     canvasStage.shaperActiveFillColor = Color.WHITE
                     canvasStage.shaperActiveFillEnabled = true
-                    canvasStage.shaperActiveStrokeEnabled = false
+                    canvasStage.shaperActiveStrokeEnabled = true
                     canvasStage.shaperActiveStrokeColor = Color.BLACK
-                    canvasStage.shaperActiveStrokeWidth = 4f
+                    canvasStage.shaperActiveStrokeWidth = 1f
                     refreshActiveTool()
                 }
             ) { left ->

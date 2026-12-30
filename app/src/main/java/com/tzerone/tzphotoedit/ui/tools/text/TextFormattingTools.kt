@@ -283,13 +283,6 @@ internal fun ToolPanelHost.buildPaddingToolUi(body: LinearLayout, sel: CanvasLay
 
         refreshLockVisual()
         rebuildSliders()
-
-        content.addView(TextView(context).apply {
-            text = "Expands bounding-box margin without resizing subject so blur and effects never clip."
-            textSize = 11f
-            setTextColor(ThemeManager.textSecondary(d))
-            setPadding(dp(2), dp(4), dp(2), dp(2))
-        })
     }
     return true
 }

@@ -106,16 +106,13 @@ internal fun ToolPanelHost.populateColorPaletteTool(
         var harmonySeedOverride: Int? = null
         var loadGeneration = 0
 
-        // Align scrolling content padding symmetrically with the pinned header on a 4dp/8dp grid
-        left.setPadding(dp(8), dp(2), dp(8), dp(8))
+        // Clean symmetrical outer padding matching boxy section card tools (3D Shadow / Color Grading)
+        left.setPadding(dp(4), dp(4), dp(4), dp(8))
 
-        // Pinned non-scrolling header:
-        //   Row 1: Main tabs (Colors | Gradients | Harmony)
-        //   Row 2: Source actions (Element | Canvas | Pick Image | Save All)
-        //   Row 3: Target tabs (Fill | Stroke | Shadow | Canvas BG)
+        // Uncluttered single-row pinned header: ONLY the 3 main mode tabs (Colors | Gradients | Harmony)
         val headerBar = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(8), dp(4), dp(8), 0)
+            setPadding(dp(4), dp(4), dp(4), dp(2))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -132,18 +129,87 @@ internal fun ToolPanelHost.populateColorPaletteTool(
         }
         val btnTabColors = ColorPaletteCardFactory.createModeTabCard(
             context, d, "Colors", R.drawable.ic_color_palette, currentTab == PaletteTab.COLORS
-        ) {}
+        ) {}.apply {
+            layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+                marginStart = 0
+                marginEnd = dp(3)
+            }
+        }
         val btnTabGrads = ColorPaletteCardFactory.createModeTabCard(
             context, d, "Gradients", R.drawable.ic_color_fill, currentTab == PaletteTab.GRADIENTS
-        ) {}
+        ) {}.apply {
+            layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+                marginStart = dp(3)
+                marginEnd = dp(3)
+            }
+        }
         val btnTabHarmonies = ColorPaletteCardFactory.createModeTabCard(
             context, d, "Harmony", R.drawable.ic_palette_harmony, currentTab == PaletteTab.HARMONIES
-        ) {}
+        ) {}.apply {
+            layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+                marginStart = dp(3)
+                marginEnd = 0
+            }
+        }
         tabBox.addView(btnTabColors)
         tabBox.addView(btnTabGrads)
         tabBox.addView(btnTabHarmonies)
         headerBar.addView(tabBox)
 
+        // Boxy section card helper matching 3D Shadow & Color Grading visual language
+        fun makeSectionCard(title: String, badge: String? = null, bottomMarginDp: Int = 8): LinearLayout {
+            val card = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                background = GradientDrawable().apply {
+                    setColor(ThemeManager.panelSecondaryBg(d))
+                    cornerRadius = dp(14).toFloat()
+                    setStroke(dp(1), ThemeManager.borderColor(d))
+                }
+                setPadding(dp(10), dp(8), dp(10), dp(8))
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    bottomMargin = dp(bottomMarginDp)
+                }
+            }
+            val titleRow = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(2), 0, dp(2), dp(6))
+            }
+            titleRow.addView(TextView(context).apply {
+                text = title
+                textSize = 11f
+                typeface = Typeface.DEFAULT_BOLD
+                isSingleLine = true
+                ellipsize = TextUtils.TruncateAt.END
+                setTextColor(ThemeManager.textSecondary(d))
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginEnd = dp(8)
+                }
+            })
+            if (!badge.isNullOrBlank()) {
+                titleRow.addView(TextView(context).apply {
+                    text = badge
+                    textSize = 10f
+                    typeface = Typeface.DEFAULT_BOLD
+                    isSingleLine = true
+                    setTextColor(ThemeManager.textSecondary(d))
+                    background = GradientDrawable().apply {
+                        setColor(ThemeManager.cardBg(d))
+                        cornerRadius = dp(6).toFloat()
+                        setStroke(dp(1), ThemeManager.borderColor(d))
+                    }
+                    setPadding(dp(6), dp(2), dp(6), dp(2))
+                })
+            }
+            card.addView(titleRow)
+            return card
+        }
+
+        // Source & Target organized neatly inside a single symmetrical boxy card in the scroll body
+        val controlsCard = makeSectionCard("Source & Target", bottomMarginDp = 8)
         val srcRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -152,7 +218,7 @@ internal fun ToolPanelHost.populateColorPaletteTool(
                 LinearLayout.LayoutParams.WRAP_CONTENT
             )
         }
-        headerBar.addView(srcRow)
+        controlsCard.addView(srcRow)
 
         val targetRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -162,7 +228,7 @@ internal fun ToolPanelHost.populateColorPaletteTool(
                 LinearLayout.LayoutParams.WRAP_CONTENT
             )
         }
-        headerBar.addView(targetRow)
+        controlsCard.addView(targetRow)
 
         fun makeHeaderActionPill(label: String, active: Boolean, iconRes: Int? = null, onClick: () -> Unit): LinearLayout {
             return ColorPaletteCardFactory.createBoxyActionTile(context, d, label, active, iconRes, onClick)
@@ -190,9 +256,9 @@ internal fun ToolPanelHost.populateColorPaletteTool(
 
         fun styleTabs() {
             fun styleTab(card: LinearLayout, selected: Boolean) {
-                val fg = if (selected) ThemeManager.pillTextColor(d, true) else ThemeManager.textSecondary(d)
+                val fg = if (selected) ColorPaletteCardFactory.boxyActiveFg(d) else ThemeManager.textSecondary(d)
                 card.background = ColorPaletteCardFactory.buildPillBackground(
-                    context, d, selected, insetHdp = 2, insetVdp = 6
+                    context, d, selected, insetHdp = 0, insetVdp = 5
                 )
                 (card.getChildAt(0) as? ImageView)?.setColorFilter(fg)
                 (card.getChildAt(1) as? TextView)?.setTextColor(fg)
@@ -340,7 +406,7 @@ internal fun ToolPanelHost.populateColorPaletteTool(
             onRefresh: () -> Unit
         ) {
             if (colors.isEmpty()) return
-            addCategoryHeader(label, badgeText ?: "${colors.size}")
+            val sectionCard = makeSectionCard(label, badgeText ?: "${colors.size}")
             val hs = HorizontalScrollView(context).apply {
                 isHorizontalScrollBarEnabled = false
                 layoutParams = LinearLayout.LayoutParams(
@@ -369,7 +435,8 @@ internal fun ToolPanelHost.populateColorPaletteTool(
                 row.addView(dot)
             }
             hs.addView(row)
-            contentHost.addView(hs)
+            sectionCard.addView(hs)
+            contentHost.addView(sectionCard)
         }
 
         fun addGradientPaletteGroup(
@@ -380,7 +447,7 @@ internal fun ToolPanelHost.populateColorPaletteTool(
             onRefresh: () -> Unit
         ) {
             if (gradients.isEmpty()) return
-            addCategoryHeader(label, badge)
+            val sectionCard = makeSectionCard(label, badge)
             val hs = HorizontalScrollView(context).apply {
                 isHorizontalScrollBarEnabled = false
                 layoutParams = LinearLayout.LayoutParams(
@@ -403,7 +470,8 @@ internal fun ToolPanelHost.populateColorPaletteTool(
                 })
             }
             hs.addView(row)
-            contentHost.addView(hs)
+            sectionCard.addView(hs)
+            contentHost.addView(sectionCard)
         }
 
         fun addInspectorStrip(
@@ -917,6 +985,7 @@ internal fun ToolPanelHost.populateColorPaletteTool(
             pinHeaderRow(left, headerBar)
         }
         left.addView(contentHost)
+        left.addView(controlsCard)
 
         rebuildSourceRow()
         rebuildTargetRow { renderResultUi() }

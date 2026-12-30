@@ -24,10 +24,20 @@ internal object ColorPaletteCardFactory {
     private fun dp(context: Context, v: Int): Int =
         (v * context.resources.displayMetrics.density).roundToInt()
 
-    fun boxyActiveFill(dark: Boolean): Int = ThemeManager.accentSoftBg(dark)
+    fun boxyActiveFill(dark: Boolean): Int =
+        if (dark) Color.parseColor("#3A3A40") else Color.parseColor("#DCECE9")
 
     fun boxyActiveStroke(dark: Boolean): Int =
         if (dark) Color.parseColor("#8A8A94") else Color.parseColor("#5FA399")
+
+    fun boxyInactiveFill(dark: Boolean): Int =
+        if (dark) Color.parseColor("#262628") else ThemeManager.panelSecondaryBg(false)
+
+    fun boxyInactiveStroke(dark: Boolean): Int =
+        if (dark) Color.parseColor("#37363B") else ThemeManager.borderColor(false)
+
+    fun boxyActiveFg(dark: Boolean): Int =
+        if (dark) Color.WHITE else ThemeManager.textPrimary(false)
 
     fun buildPillBackground(
         context: Context,
@@ -40,12 +50,12 @@ internal object ColorPaletteCardFactory {
         val gd = GradientDrawable().apply {
             setColor(
                 bgColorOverride
-                    ?: if (active) boxyActiveFill(dark) else ThemeManager.panelSecondaryBg(dark)
+                    ?: if (active) boxyActiveFill(dark) else boxyInactiveFill(dark)
             )
-            cornerRadius = dp(context, 12).toFloat()
+            cornerRadius = dp(context, 10).toFloat()
             setStroke(
-                dp(context, if (active && bgColorOverride == null) 2 else 1),
-                if (active && bgColorOverride == null) boxyActiveStroke(dark) else ThemeManager.borderColor(dark)
+                dp(context, 1),
+                if (active && bgColorOverride == null) boxyActiveStroke(dark) else boxyInactiveStroke(dark)
             )
         }
         return InsetDrawable(gd, dp(context, insetHdp), dp(context, insetVdp), dp(context, insetHdp), dp(context, insetVdp))
@@ -59,7 +69,7 @@ internal object ColorPaletteCardFactory {
         active: Boolean,
         onClick: () -> Unit
     ): LinearLayout {
-        val fg = if (active) ThemeManager.pillTextColor(dark, true) else ThemeManager.textSecondary(dark)
+        val fg = if (active) boxyActiveFg(dark) else ThemeManager.textSecondary(dark)
         return LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -99,7 +109,7 @@ internal object ColorPaletteCardFactory {
         iconRes: Int? = null,
         onClick: () -> Unit
     ): LinearLayout {
-        val fg = if (active) ThemeManager.pillTextColor(dark, true) else ThemeManager.textPrimary(dark)
+        val fg = if (active) boxyActiveFg(dark) else ThemeManager.textPrimary(dark)
         return LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -143,7 +153,7 @@ internal object ColorPaletteCardFactory {
         bgColorOverride: Int? = null,
         onClick: () -> Unit
     ): TextView {
-        val fg = textColorOverride ?: if (active) ThemeManager.pillTextColor(dark, true) else ThemeManager.textPrimary(dark)
+        val fg = textColorOverride ?: if (active) boxyActiveFg(dark) else ThemeManager.textPrimary(dark)
         return TextView(context).apply {
             text = label
             textSize = 10.5f
