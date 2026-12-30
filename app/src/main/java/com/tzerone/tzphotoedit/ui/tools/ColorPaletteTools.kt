@@ -106,13 +106,13 @@ internal fun ToolPanelHost.populateColorPaletteTool(
         var harmonySeedOverride: Int? = null
         var loadGeneration = 0
 
-        // Clean symmetrical outer padding matching boxy section card tools (3D Shadow / Color Grading)
-        left.setPadding(dp(4), dp(4), dp(4), dp(8))
+        // Match buildPopupShell's exact dp(12) horizontal padding (same as 3D Shadow's Shape & Depth card)
+        left.setPadding(dp(12), dp(4), dp(12), dp(10))
 
         // Uncluttered single-row pinned header: ONLY the 3 main mode tabs (Colors | Gradients | Harmony)
         val headerBar = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(4), dp(4), dp(4), dp(2))
+            setPadding(dp(12), dp(6), dp(12), dp(2))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -156,8 +156,8 @@ internal fun ToolPanelHost.populateColorPaletteTool(
         tabBox.addView(btnTabHarmonies)
         headerBar.addView(tabBox)
 
-        // Boxy section card helper matching 3D Shadow & Color Grading visual language
-        fun makeSectionCard(title: String, badge: String? = null, bottomMarginDp: Int = 8): LinearLayout {
+        // Exact 3D Shadow "Shape & Depth" symmetrical boxy section card geometry & spacing
+        fun makeSectionCard(title: String, badge: String? = null, bottomMarginDp: Int = 6): LinearLayout {
             val card = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 background = GradientDrawable().apply {
@@ -165,26 +165,26 @@ internal fun ToolPanelHost.populateColorPaletteTool(
                     cornerRadius = dp(14).toFloat()
                     setStroke(dp(1), ThemeManager.borderColor(d))
                 }
-                setPadding(dp(10), dp(8), dp(10), dp(8))
+                setPadding(dp(12), dp(10), dp(12), dp(10))
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
                 ).apply {
-                    bottomMargin = dp(bottomMarginDp)
+                    setMargins(0, dp(4), 0, dp(bottomMarginDp))
                 }
             }
             val titleRow = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(2), 0, dp(2), dp(6))
+                setPadding(dp(2), dp(2), 0, dp(6))
             }
             titleRow.addView(TextView(context).apply {
                 text = title
-                textSize = 11f
+                textSize = 13f
                 typeface = Typeface.DEFAULT_BOLD
                 isSingleLine = true
                 ellipsize = TextUtils.TruncateAt.END
-                setTextColor(ThemeManager.textSecondary(d))
+                setTextColor(ThemeManager.textPrimary(d))
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                     marginEnd = dp(8)
                 }
@@ -209,14 +209,16 @@ internal fun ToolPanelHost.populateColorPaletteTool(
         }
 
         // Source & Target organized neatly inside a single symmetrical boxy card in the scroll body
-        val controlsCard = makeSectionCard("Source & Target", bottomMarginDp = 8)
+        val controlsCard = makeSectionCard("Source & Target", bottomMarginDp = 6)
         val srcRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            )
+            ).apply {
+                bottomMargin = dp(2)
+            }
         }
         controlsCard.addView(srcRow)
 
@@ -486,7 +488,7 @@ internal fun ToolPanelHost.populateColorPaletteTool(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
                 ).apply {
-                    setMargins(dp(2), dp(2), dp(2), dp(4))
+                    setMargins(0, dp(4), 0, dp(6))
                 }
             }
             bindScrollMemory("color_palette_inspector", inspectScroll)
@@ -501,7 +503,7 @@ internal fun ToolPanelHost.populateColorPaletteTool(
                 )
                 background = GradientDrawable().apply {
                     setColor(ThemeManager.panelSecondaryBg(d))
-                    cornerRadius = dp(12).toFloat()
+                    cornerRadius = dp(14).toFloat()
                     setStroke(dp(1), ThemeManager.borderColor(d))
                 }
             }
@@ -675,7 +677,7 @@ internal fun ToolPanelHost.populateColorPaletteTool(
 
                     if (seedCandidates.isNotEmpty()) {
                         addSolidPaletteGroup(
-                            label = "Seed Color (tap to generate harmonies)",
+                            label = "Seed Color",
                             colors = seedCandidates,
                             scrollKey = "cp_harm_seeds",
                             badgeText = ColorPaletteAnalyzer.toHex(seedColor),
@@ -697,7 +699,7 @@ internal fun ToolPanelHost.populateColorPaletteTool(
                         textPairRatio,
                         ColorPaletteAnalyzer.wcagRating(textPairRatio)
                     )
-                    addCategoryHeader("Suggested Readable Ink", pairBadge)
+                    val inkCard = makeSectionCard("Suggested Readable Ink", pairBadge)
                     val pairRow = LinearLayout(context).apply {
                         orientation = LinearLayout.HORIZONTAL
                         gravity = Gravity.CENTER_VERTICAL
@@ -705,7 +707,7 @@ internal fun ToolPanelHost.populateColorPaletteTool(
                     }
                     pairRow.addView(
                         makeMiniActionChip(
-                            label = "Apply Ink (${ColorPaletteAnalyzer.toHex(harmony.suggestedTextColor)})",
+                            label = "Apply Ink",
                             textColorOverride = harmony.suggestedTextColor,
                             bgColorOverride = harmony.baseColor
                         ) {
@@ -715,7 +717,8 @@ internal fun ToolPanelHost.populateColorPaletteTool(
                             renderResultUi()
                         }
                     )
-                    contentHost.addView(pairRow)
+                    inkCard.addView(pairRow)
+                    contentHost.addView(inkCard)
 
                     addSolidPaletteGroup("Tints & Shades", harmony.tintsAndShades, "cp_harm_tints") { renderResultUi() }
                     addSolidPaletteGroup("Complementary", harmony.complementary, "cp_harm_comp") { renderResultUi() }

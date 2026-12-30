@@ -198,11 +198,11 @@ internal fun ToolPanelHost.buildPaddingToolUi(body: LinearLayout, sel: CanvasLay
                     refreshPresetChips()
                 }
             } else {
-                addTzPhotoEditSlider(slidersContainer, "top (up)", 0, 300, curPad.top.roundToInt().coerceIn(0, 300), { "${it}px" }) { v ->
+                addTzPhotoEditSlider(slidersContainer, "top", 0, 300, curPad.top.roundToInt().coerceIn(0, 300), { "${it}px" }) { v ->
                     applyPad { it.copy(enabled = true, locked = false, top = v.toFloat()) }
                     refreshPresetChips()
                 }
-                addTzPhotoEditSlider(slidersContainer, "bottom (down)", 0, 300, curPad.bottom.roundToInt().coerceIn(0, 300), { "${it}px" }) { v ->
+                addTzPhotoEditSlider(slidersContainer, "bottom", 0, 300, curPad.bottom.roundToInt().coerceIn(0, 300), { "${it}px" }) { v ->
                     applyPad { it.copy(enabled = true, locked = false, bottom = v.toFloat()) }
                     refreshPresetChips()
                 }
@@ -1539,7 +1539,7 @@ internal fun ToolPanelHost.buildTextureToolUi(body: LinearLayout, sel: CanvasLay
         // Transform sliders
         addTzPhotoEditSlider(
             parent = controlsContainer,
-            label = "Scale (Tile < 100%)",
+            label = "Scale",
             min = 15,
             max = 300,
             current = texScalePct,

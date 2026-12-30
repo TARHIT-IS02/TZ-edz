@@ -266,13 +266,6 @@ internal fun ToolPanelHost.buildBlurToolUi(body: LinearLayout, isBackground: Boo
         }
         content.addView(motionBox)
 
-        val noteTv = TextView(context).apply {
-            text = if (d) "Tip: Lens gives bokeh; Radial & Zoom adjust focal center; Motion adjusts direction angle." else "Lens gives bokeh; Radial/Zoom unlock X/Y; Motion sets angle."
-            textSize = 10.5f
-            setTextColor(ThemeManager.textSecondary(d))
-            setPadding(dp(2), dp(2), dp(2), dp(2))
-        }
-        content.addView(noteTv)
 }
 
 }

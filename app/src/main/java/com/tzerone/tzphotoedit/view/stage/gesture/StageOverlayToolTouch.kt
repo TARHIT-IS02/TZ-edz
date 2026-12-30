@@ -178,22 +178,27 @@ internal fun CanvasStageView.handleShapeMaskTouchImpl(event: MotionEvent, px: Fl
             val topN = effectiveCfg.centerY - halfHN
             val bottomN = effectiveCfg.centerY + halfHN
             val hitTol = max(40f / baseScale, 28f)
-            val corners = arrayOf(
-                leftN to topN,
-                rightN to topN,
-                rightN to bottomN,
-                leftN to bottomN
+            // 1..4 = corners (TL, TR, BR, BL), 6..9 = edge midpoints (Top, Right, Bottom, Left), 5 = move
+            val handles = arrayOf(
+                1 to (leftN to topN),
+                2 to (rightN to topN),
+                3 to (rightN to bottomN),
+                4 to (leftN to bottomN),
+                6 to (effectiveCfg.centerX to topN),
+                7 to (rightN to effectiveCfg.centerY),
+                8 to (effectiveCfg.centerX to bottomN),
+                9 to (leftN to effectiveCfg.centerY)
             )
-            var bestCorner = 0
+            var bestPart = 0
             var bestDist = hitTol
-            for (i in corners.indices) {
-                val d = hypot((corners[i].first - np.x) * safeW, (corners[i].second - np.y) * safeH)
+            for ((part, pt) in handles) {
+                val d = hypot((pt.first - np.x) * safeW, (pt.second - np.y) * safeH)
                 if (d < bestDist) {
                     bestDist = d
-                    bestCorner = i + 1
+                    bestPart = part
                 }
             }
-            shapeMaskDragPart = if (bestCorner > 0) bestCorner else 5
+            shapeMaskDragPart = if (bestPart > 0) bestPart else 5
         }
         MotionEvent.ACTION_MOVE -> {
             val orig = shapeMaskOrigCfg ?: return
@@ -204,28 +209,95 @@ internal fun CanvasStageView.handleShapeMaskTouchImpl(event: MotionEvent, px: Fl
             }
             val isUniform = orig.shape == com.tzerone.tzphotoedit.model.MaskOverlayShape.SQUARE ||
                 orig.shape == com.tzerone.tzphotoedit.model.MaskOverlayShape.CIRCLE
-            val next = if (shapeMaskDragPart == 5) {
-                val dx = np.x - shapeMaskStartNormX
-                val dy = np.y - shapeMaskStartNormY
-                orig.copy(
-                    enabled = true,
-                    centerX = (orig.centerX + dx).coerceIn(-0.5f, 1.5f),
-                    centerY = (orig.centerY + dy).coerceIn(-0.5f, 1.5f)
-                )
-            } else {
-                val halfX = abs(np.x - orig.centerX)
-                val halfY = abs(np.y - orig.centerY)
-                if (isUniform) {
-                    val sidePx = max(halfX * safeW, halfY * safeH) * 2f
-                    val newW = (sidePx / safeW).coerceIn(0.08f, 2f)
-                    val newH = (sidePx / safeH).coerceIn(0.08f, 2f)
-                    orig.copy(enabled = true, widthRatio = newW, heightRatio = newH)
-                } else {
+            val origW = orig.widthRatio.coerceIn(0.05f, 2f)
+            val origH = orig.heightRatio.coerceIn(0.05f, 2f)
+            val origHalfW = origW * 0.5f
+            val origHalfH = origH * 0.5f
+            val origLeft = orig.centerX - origHalfW
+            val origRight = orig.centerX + origHalfW
+            val origTop = orig.centerY - origHalfH
+            val origBottom = orig.centerY + origHalfH
+            val minSpan = 0.08f
+
+            val next = when (shapeMaskDragPart) {
+                5 -> {
+                    val dx = np.x - shapeMaskStartNormX
+                    val dy = np.y - shapeMaskStartNormY
                     orig.copy(
                         enabled = true,
-                        widthRatio = (halfX * 2f).coerceIn(0.08f, 2f),
-                        heightRatio = (halfY * 2f).coerceIn(0.08f, 2f)
+                        centerX = (orig.centerX + dx).coerceIn(-0.5f, 1.5f),
+                        centerY = (orig.centerY + dy).coerceIn(-0.5f, 1.5f)
                     )
+                }
+                6 -> { // Top edge drag (bottom anchored)
+                    val newTop = np.y.coerceIn(-0.5f, origBottom - minSpan)
+                    val newH = (origBottom - newTop).coerceIn(minSpan, 2f)
+                    val newCY = origBottom - newH * 0.5f
+                    if (isUniform) {
+                        val sidePx = newH * safeH
+                        val newW = (sidePx / safeW).coerceIn(minSpan, 2f)
+                        orig.copy(enabled = true, widthRatio = newW, heightRatio = newH, centerY = newCY)
+                    } else {
+                        orig.copy(enabled = true, heightRatio = newH, centerY = newCY)
+                    }
+                }
+                8 -> { // Bottom edge drag (top anchored)
+                    val newBottom = np.y.coerceIn(origTop + minSpan, 1.5f)
+                    val newH = (newBottom - origTop).coerceIn(minSpan, 2f)
+                    val newCY = origTop + newH * 0.5f
+                    if (isUniform) {
+                        val sidePx = newH * safeH
+                        val newW = (sidePx / safeW).coerceIn(minSpan, 2f)
+                        orig.copy(enabled = true, widthRatio = newW, heightRatio = newH, centerY = newCY)
+                    } else {
+                        orig.copy(enabled = true, heightRatio = newH, centerY = newCY)
+                    }
+                }
+                9 -> { // Left edge drag (right anchored)
+                    val newLeft = np.x.coerceIn(-0.5f, origRight - minSpan)
+                    val newW = (origRight - newLeft).coerceIn(minSpan, 2f)
+                    val newCX = origRight - newW * 0.5f
+                    if (isUniform) {
+                        val sidePx = newW * safeW
+                        val newH = (sidePx / safeH).coerceIn(minSpan, 2f)
+                        orig.copy(enabled = true, widthRatio = newW, heightRatio = newH, centerX = newCX)
+                    } else {
+                        orig.copy(enabled = true, widthRatio = newW, centerX = newCX)
+                    }
+                }
+                7 -> { // Right edge drag (left anchored)
+                    val newRight = np.x.coerceIn(origLeft + minSpan, 1.5f)
+                    val newW = (newRight - origLeft).coerceIn(minSpan, 2f)
+                    val newCX = origLeft + newW * 0.5f
+                    if (isUniform) {
+                        val sidePx = newW * safeW
+                        val newH = (sidePx / safeH).coerceIn(minSpan, 2f)
+                        orig.copy(enabled = true, widthRatio = newW, heightRatio = newH, centerX = newCX)
+                    } else {
+                        orig.copy(enabled = true, widthRatio = newW, centerX = newCX)
+                    }
+                }
+                else -> { // Corner drag (1=TL, 2=TR, 3=BR, 4=BL)
+                    val anchorRight = shapeMaskDragPart == 1 || shapeMaskDragPart == 4
+                    val anchorBottom = shapeMaskDragPart == 1 || shapeMaskDragPart == 2
+                    val newLeft = if (anchorRight) np.x.coerceIn(-0.5f, origRight - minSpan) else origLeft
+                    val newRight = if (!anchorRight) np.x.coerceIn(origLeft + minSpan, 1.5f) else origRight
+                    val newTop = if (anchorBottom) np.y.coerceIn(-0.5f, origBottom - minSpan) else origTop
+                    val newBottom = if (!anchorBottom) np.y.coerceIn(origTop + minSpan, 1.5f) else origBottom
+                    val rawW = (newRight - newLeft).coerceIn(minSpan, 2f)
+                    val rawH = (newBottom - newTop).coerceIn(minSpan, 2f)
+                    if (isUniform) {
+                        val sidePx = max(rawW * safeW, rawH * safeH)
+                        val uW = (sidePx / safeW).coerceIn(minSpan, 2f)
+                        val uH = (sidePx / safeH).coerceIn(minSpan, 2f)
+                        val newCX = if (anchorRight) origRight - uW * 0.5f else origLeft + uW * 0.5f
+                        val newCY = if (anchorBottom) origBottom - uH * 0.5f else origTop + uH * 0.5f
+                        orig.copy(enabled = true, widthRatio = uW, heightRatio = uH, centerX = newCX, centerY = newCY)
+                    } else {
+                        val newCX = if (anchorRight) origRight - rawW * 0.5f else origLeft + rawW * 0.5f
+                        val newCY = if (anchorBottom) origBottom - rawH * 0.5f else origTop + rawH * 0.5f
+                        orig.copy(enabled = true, widthRatio = rawW, heightRatio = rawH, centerX = newCX, centerY = newCY)
+                    }
                 }
             }
             applyMask(next)

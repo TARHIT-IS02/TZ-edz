@@ -1,6 +1,9 @@
 package com.tzerone.tzphotoedit.ui.tools
 
+import android.graphics.Color
 import android.graphics.Path
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
 import android.widget.HorizontalScrollView
@@ -185,12 +188,7 @@ internal fun ToolPanelHost.buildLayerMaskToolUi(toolId: String, body: LinearLayo
             applyShapeMask { it.copy(enabled = checked) }
         }
 
-        shapeContent.addView(TextView(context).apply {
-            text = "Drag inside mask to move • Drag red corners to resize"
-            textSize = 11f
-            setTextColor(ThemeManager.textSecondary(isDark()))
-            setPadding(dp(4), dp(2), dp(4), dp(6))
-        })
+
 
         val shapeHs = HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false }
         bindScrollMemory("shape_mask_shapes", shapeHs)
@@ -208,6 +206,31 @@ internal fun ToolPanelHost.buildLayerMaskToolUi(toolId: String, body: LinearLayo
             )
             setPadding(0, dp(6), 0, dp(6))
         }
+        val darkCards = isDark()
+        fun makeMaskSectionCard(title: String): LinearLayout {
+            val card = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                background = GradientDrawable().apply {
+                    setColor(ThemeManager.panelSecondaryBg(darkCards))
+                    cornerRadius = dp(14).toFloat()
+                    setStroke(dp(1), ThemeManager.borderColor(darkCards))
+                }
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { setMargins(0, dp(4), 0, dp(6)) }
+            }
+            card.addView(TextView(context).apply {
+                text = title
+                textSize = 13f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(ThemeManager.textPrimary(darkCards))
+                setPadding(dp(2), dp(2), 0, dp(6))
+            })
+            return card
+        }
+
         val slidersBox = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(
@@ -216,6 +239,7 @@ internal fun ToolPanelHost.buildLayerMaskToolUi(toolId: String, body: LinearLayo
             )
         }
 
+        var edgeAllSidesMode = false
         lateinit var rebuildSliders: () -> Unit
 
         val shapeCardMap = LinkedHashMap<MaskOverlayShape, LinearLayout>()
@@ -297,9 +321,146 @@ internal fun ToolPanelHost.buildLayerMaskToolUi(toolId: String, body: LinearLayo
         rebuildSliders = {
             slidersBox.removeAllViews()
             val cur = readShapeMask(getSelectedLayer()) ?: initialShapeMask
+            val isUniform = cur.shape == MaskOverlayShape.SQUARE || cur.shape == MaskOverlayShape.CIRCLE
+
+            // Directional Edges boxy card (matching Padding tool's All Sides | Directional pattern)
+            val edgesCard = makeMaskSectionCard("Directional Edges")
+            val modeRow = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(8) }
+            }
+            fun styleEdgeTab(tv: TextView, active: Boolean) {
+                val fill = if (active) {
+                    if (darkCards) Color.parseColor("#3A3A40") else Color.parseColor("#DCECE9")
+                } else {
+                    if (darkCards) Color.parseColor("#262628") else ThemeManager.panelSecondaryBg(false)
+                }
+                val stroke = if (active) {
+                    if (darkCards) Color.parseColor("#8A8A94") else Color.parseColor("#5FA399")
+                } else {
+                    if (darkCards) Color.parseColor("#37363B") else ThemeManager.borderColor(false)
+                }
+                val fg = if (active) {
+                    if (darkCards) Color.WHITE else ThemeManager.textPrimary(false)
+                } else {
+                    ThemeManager.textSecondary(darkCards)
+                }
+                tv.setTextColor(fg)
+                tv.typeface = if (active) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+                tv.background = GradientDrawable().apply {
+                    setColor(fill)
+                    cornerRadius = dp(10).toFloat()
+                    setStroke(dp(1), stroke)
+                }
+            }
+            val btnAllSides = TextView(context).apply {
+                text = "All Sides"
+                textSize = 12f
+                gravity = Gravity.CENTER
+                layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginEnd = dp(4) }
+                setOnClickListener {
+                    if (!edgeAllSidesMode) {
+                        edgeAllSidesMode = true
+                        rebuildSliders()
+                    }
+                }
+            }
+            val btnDirectional = TextView(context).apply {
+                text = "Directional"
+                textSize = 12f
+                gravity = Gravity.CENTER
+                layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginStart = dp(4) }
+                setOnClickListener {
+                    if (edgeAllSidesMode) {
+                        edgeAllSidesMode = false
+                        rebuildSliders()
+                    }
+                }
+            }
+            styleEdgeTab(btnAllSides, edgeAllSidesMode)
+            styleEdgeTab(btnDirectional, !edgeAllSidesMode)
+            modeRow.addView(btnAllSides)
+            modeRow.addView(btnDirectional)
+            edgesCard.addView(modeRow)
+
+            val curLeft = cur.centerX - cur.widthRatio * 0.5f
+            val curRight = 1f - (cur.centerX + cur.widthRatio * 0.5f)
+            val curTop = cur.centerY - cur.heightRatio * 0.5f
+            val curBottom = 1f - (cur.centerY + cur.heightRatio * 0.5f)
+
+            if (edgeAllSidesMode) {
+                val avgInset = (((curTop + curBottom + curLeft + curRight) * 0.25f) * 100f).roundToInt().coerceIn(0, 45)
+                addTzPhotoEditSlider(
+                    parent = edgesCard,
+                    label = "All Sides",
+                    min = 0,
+                    max = 45,
+                    current = avgInset,
+                    formatValue = { "$it%" }
+                ) { v ->
+                    val inset = v / 100f
+                    val span = (1f - inset * 2f).coerceIn(0.08f, 2f)
+                    applyShapeMask {
+                        it.copy(enabled = true, centerX = 0.5f, centerY = 0.5f, widthRatio = span, heightRatio = span)
+                    }
+                }
+            } else {
+                val topPct = (curTop * 100f).roundToInt().coerceIn(0, 90)
+                val bottomPct = (curBottom * 100f).roundToInt().coerceIn(0, 90)
+                val leftPct = (curLeft * 100f).roundToInt().coerceIn(0, 90)
+                val rightPct = (curRight * 100f).roundToInt().coerceIn(0, 90)
+                addTzPhotoEditSlider(edgesCard, "Top", 0, 90, topPct, { "$it%" }) { v ->
+                    applyShapeMask { cfg ->
+                        val anchoredBottom = cfg.centerY + cfg.heightRatio * 0.5f
+                        val newTop = (v / 100f).coerceAtMost(anchoredBottom - 0.08f)
+                        val newH = (anchoredBottom - newTop).coerceIn(0.08f, 2f)
+                        val newCY = anchoredBottom - newH * 0.5f
+                        if (isUniform) cfg.copy(enabled = true, widthRatio = newH, heightRatio = newH, centerY = newCY)
+                        else cfg.copy(enabled = true, heightRatio = newH, centerY = newCY)
+                    }
+                }
+                addTzPhotoEditSlider(edgesCard, "Bottom", 0, 90, bottomPct, { "$it%" }) { v ->
+                    applyShapeMask { cfg ->
+                        val anchoredTop = cfg.centerY - cfg.heightRatio * 0.5f
+                        val newBottom = (1f - v / 100f).coerceAtLeast(anchoredTop + 0.08f)
+                        val newH = (newBottom - anchoredTop).coerceIn(0.08f, 2f)
+                        val newCY = anchoredTop + newH * 0.5f
+                        if (isUniform) cfg.copy(enabled = true, widthRatio = newH, heightRatio = newH, centerY = newCY)
+                        else cfg.copy(enabled = true, heightRatio = newH, centerY = newCY)
+                    }
+                }
+                addTzPhotoEditSlider(edgesCard, "Left", 0, 90, leftPct, { "$it%" }) { v ->
+                    applyShapeMask { cfg ->
+                        val anchoredRight = cfg.centerX + cfg.widthRatio * 0.5f
+                        val newLeft = (v / 100f).coerceAtMost(anchoredRight - 0.08f)
+                        val newW = (anchoredRight - newLeft).coerceIn(0.08f, 2f)
+                        val newCX = anchoredRight - newW * 0.5f
+                        if (isUniform) cfg.copy(enabled = true, widthRatio = newW, heightRatio = newW, centerX = newCX)
+                        else cfg.copy(enabled = true, widthRatio = newW, centerX = newCX)
+                    }
+                }
+                addTzPhotoEditSlider(edgesCard, "Right", 0, 90, rightPct, { "$it%" }) { v ->
+                    applyShapeMask { cfg ->
+                        val anchoredLeft = cfg.centerX - cfg.widthRatio * 0.5f
+                        val newRight = (1f - v / 100f).coerceAtLeast(anchoredLeft + 0.08f)
+                        val newW = (newRight - anchoredLeft).coerceIn(0.08f, 2f)
+                        val newCX = anchoredLeft + newW * 0.5f
+                        if (isUniform) cfg.copy(enabled = true, widthRatio = newW, heightRatio = newW, centerX = newCX)
+                        else cfg.copy(enabled = true, widthRatio = newW, centerX = newCX)
+                    }
+                }
+            }
+            slidersBox.addView(edgesCard)
+
+            // Size & Position boxy card
+            val sizePosCard = makeMaskSectionCard("Size & Position")
             if (cur.supportsCornerRadius()) {
                 addTzPhotoEditSlider(
-                    parent = slidersBox,
+                    parent = sizePosCard,
                     label = "Corner Radius",
                     min = 0,
                     max = 100,
@@ -309,11 +470,10 @@ internal fun ToolPanelHost.buildLayerMaskToolUi(toolId: String, body: LinearLayo
                     applyShapeMask { it.copy(enabled = true, cornerRadius = v.coerceIn(0, 100)) }
                 }
             }
-            val isUniform = cur.shape == MaskOverlayShape.SQUARE || cur.shape == MaskOverlayShape.CIRCLE
             if (isUniform) {
                 val sizePct = (kotlin.math.min(cur.widthRatio, cur.heightRatio) * 100f).roundToInt().coerceIn(8, 200)
                 addTzPhotoEditSlider(
-                    parent = slidersBox,
+                    parent = sizePosCard,
                     label = "Size",
                     min = 8,
                     max = 200,
@@ -325,7 +485,7 @@ internal fun ToolPanelHost.buildLayerMaskToolUi(toolId: String, body: LinearLayo
                 }
             } else {
                 addTzPhotoEditSlider(
-                    parent = slidersBox,
+                    parent = sizePosCard,
                     label = "Width",
                     min = 8,
                     max = 200,
@@ -335,7 +495,7 @@ internal fun ToolPanelHost.buildLayerMaskToolUi(toolId: String, body: LinearLayo
                     applyShapeMask { it.copy(enabled = true, widthRatio = v / 100f) }
                 }
                 addTzPhotoEditSlider(
-                    parent = slidersBox,
+                    parent = sizePosCard,
                     label = "Height",
                     min = 8,
                     max = 200,
@@ -346,7 +506,7 @@ internal fun ToolPanelHost.buildLayerMaskToolUi(toolId: String, body: LinearLayo
                 }
             }
             addTzPhotoEditSlider(
-                parent = slidersBox,
+                parent = sizePosCard,
                 label = "Position X",
                 min = -50,
                 max = 150,
@@ -356,7 +516,7 @@ internal fun ToolPanelHost.buildLayerMaskToolUi(toolId: String, body: LinearLayo
                 applyShapeMask { it.copy(enabled = true, centerX = v / 100f) }
             }
             addTzPhotoEditSlider(
-                parent = slidersBox,
+                parent = sizePosCard,
                 label = "Position Y",
                 min = -50,
                 max = 150,
@@ -365,6 +525,7 @@ internal fun ToolPanelHost.buildLayerMaskToolUi(toolId: String, body: LinearLayo
             ) { v ->
                 applyShapeMask { it.copy(enabled = true, centerY = v / 100f) }
             }
+            slidersBox.addView(sizePosCard)
             refreshPanelScroll(left)
         }
 
@@ -385,12 +546,7 @@ internal fun ToolPanelHost.buildLayerMaskToolUi(toolId: String, body: LinearLayo
                 }
             }
         }
-        pathContent.addView(TextView(context).apply {
-            text = "Tap on canvas to place custom path mask points"
-            textSize = 11f
-            setTextColor(ThemeManager.textSecondary(isDark()))
-            setPadding(dp(4), dp(2), dp(4), dp(6))
-        })
+
 
         val pathBtnWrap = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL

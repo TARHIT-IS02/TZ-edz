@@ -756,13 +756,20 @@ internal fun StageOverlayRenderer.drawShapeMaskOverlayImpl(
     canvas.drawLine(cx - cross, cy, cx + cross, cy, shapeMaskBorderPaint)
     canvas.drawLine(cx, cy - cross, cx, cy + cross, shapeMaskBorderPaint)
 
-    // 4 corner resize handles
+    // 8 resize handles: 4 corners + 4 directional edge midpoints (top, right, bottom, left)
     val hr = 12f * invScale
+    val ehr = 10.5f * invScale
     val cornersX = floatArrayOf(left, right, right, left)
     val cornersY = floatArrayOf(top, top, bottom, bottom)
     for (i in 0..3) {
         canvas.drawCircle(cornersX[i], cornersY[i], hr, handleFillPaint)
         canvas.drawCircle(cornersX[i], cornersY[i], hr, shapeMaskBorderPaint)
+    }
+    val edgesX = floatArrayOf(cx, right, cx, left)
+    val edgesY = floatArrayOf(top, cy, bottom, cy)
+    for (i in 0..3) {
+        canvas.drawCircle(edgesX[i], edgesY[i], ehr, handleFillPaint)
+        canvas.drawCircle(edgesX[i], edgesY[i], ehr, shapeMaskBorderPaint)
     }
     canvas.restore()
 }

@@ -445,3 +445,19 @@
   - `:app:compileDebugKotlin`, `:app:compileDebugJavaWithJavac`, and `:app:compileDebugUnitTestKotlin` all succeeded with 0 errors.
   - Fixed the single failing unit test assertion (`ToolsModifierStoreTest > partA_exactCanonicalToolOrders_matchSpecification` at line 57/63): removed `"shaper"` from the expected `ToolArea.SHAPES_SELECTED` label list to match the v42 removal of `"shape_shaper"` from `SHAPES_SELECTED` (it remains in `ToolArea.SHAPES_EMPTY`, verified on line 53 and line 252).
 - Retains all v33–v43 updates intact.
+
+## v45
+- **Color Palette Exact 3D Shadow Symmetrical Boxy Spacing (`ui/tools/ColorPaletteTools.kt`)**:
+  - Restored `dp(12)` horizontal side padding matching `buildPopupShell` and 3D Shadow's `Shape & Depth` card so palette section boxes have crisp, generous outer side spacing instead of pressing against panel edges.
+  - Matched `headerBar` horizontal padding to `dp(12)` and `inspectScroll` horizontal margins to `0dp` so the top mode tabs, inspector box, and all section cards align laser-flush vertically.
+  - Matched `makeSectionCard` geometry & typography verbatim to 3D Shadow (`14dp` corner radius, `1dp` border, `12dp`/`10dp` inner padding, `0/4/0/6` margins, `13sp` bold primary title).
+  - Wrapped `Suggested Readable Ink` in Harmony inside its own symmetrical boxy section card and removed the extra `(tap to generate harmonies)` hint from `Seed Color`.
+- **Mask Tool 8 Control Points & Directional Edge Sliders (`SelectionAndHandleOverlays.kt`, `StageOverlayToolTouch.kt`, `LayerMaskTool.kt`)**:
+  - Upgraded Shape Mask overlay from 4 corner handles to **8 handles**: 4 corners (`TL`, `TR`, `BR`, `BL`) + **4 directional edge midpoints** (`Top`, `Right`, `Bottom`, `Left`).
+  - Upgraded `handleShapeMaskTouchImpl` to hit-test and drag all 8 handles independently with opposite-edge/opposite-corner anchoring (uniform aspect preserved for `Square`/`Circle`).
+  - Added **Directional Edges** boxy section card in `LayerMaskTool.kt` with **`All Sides | Directional`** neutral-gray toggle and `Top`, `Bottom`, `Left`, `Right` inset sliders (plus `Size & Position` boxy card).
+  - Removed extra instructional hint sentences from both Shape Mask and Path Mask panes.
+- **Padding & Blur Label/Tip Cleanup (`TextFormattingTools.kt`, `BlurBlendAndGradingTools.kt`)**:
+  - Removed redundant parenthetical hints: `"top (up)"` -> `"top"`, `"bottom (down)"` -> `"bottom"`, `"Scale (Tile < 100%)"` -> `"Scale"`.
+  - Removed `"Tip: Lens gives bokeh..."` helper line from the Blur tool.
+- Retains all v33–v44 updates intact (including `ToolsModifierStoreTest` CI fix).
